@@ -1,0 +1,1194 @@
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="claude:viewport-fit-sides" content="cover" />
+<title>Billet chia bill mockup</title>
+<link
+  rel="stylesheet"
+  href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Nunito:wght@800&display=swap"
+/>
+<style>
+  /* Layout: a short brief, then the seven screens as phone frames in reading order of the flow.
+     The page chrome follows the viewer's theme; the phones always show the app's own light theme
+     (apps/expo/features/ui/theme.ts), because they depict the product, not this page. */
+  :root {
+    --page: #e9e1d4;
+    --panel: #f5f0e8;
+    --ink: #2a2522;
+    --ink-2: #6f665d;
+    --rule: #d6ccbd;
+    --accent: #8a4a2e;
+    --bezel: #2a2522;
+    --font-text: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --font-amount: 'Nunito', 'Inter', system-ui, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) {
+      --page: #1a1714;
+      --panel: #26211d;
+      --ink: #f3ede4;
+      --ink-2: #b3a899;
+      --rule: #3d362f;
+      --accent: #f4b89c;
+      --bezel: #0c0a09;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme='dark'] {
+    --page: #1a1714;
+    --panel: #26211d;
+    --ink: #f3ede4;
+    --ink-2: #b3a899;
+    --rule: #3d362f;
+    --accent: #f4b89c;
+    --bezel: #0c0a09;
+    color-scheme: dark;
+  }
+
+  body {
+    background: var(--page);
+    color: var(--ink);
+    font-family: var(--font-text);
+    font-size: 15px;
+    line-height: 1.55;
+  }
+  .wrap {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding-block: 40px 72px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    display: flex;
+    flex-direction: column;
+    gap: 40px;
+  }
+  header.brief {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    max-width: 68ch;
+  }
+  .eyebrow {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  h1 {
+    font-family: var(--font-amount);
+    font-size: clamp(28px, 5vw, 40px);
+    line-height: 1.1;
+    margin: 0;
+    text-wrap: balance;
+  }
+  h2 {
+    font-size: 18px;
+    font-weight: 700;
+    margin: 0;
+    text-wrap: balance;
+  }
+  p {
+    margin: 0;
+  }
+  .brief p {
+    color: var(--ink-2);
+  }
+  .brief a {
+    color: var(--accent);
+  }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    align-items: center;
+    padding: 16px;
+    background: var(--panel);
+    border-radius: 16px;
+  }
+  .legend strong {
+    font-size: 13px;
+  }
+  .legend .item {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--ink-2);
+  }
+
+  .screens {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    gap: 48px 32px;
+  }
+  figure {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    min-width: 0;
+  }
+  figcaption {
+    width: 100%;
+    max-width: 320px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  figcaption .who {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  figcaption p {
+    font-size: 13.5px;
+    color: var(--ink-2);
+  }
+
+  /* ---------- Phone: fixed app palette ---------- */
+  .phone {
+    --canvas: #f5f0e8;
+    --card: #fffdf9;
+    --text: #2a2522;
+    --text-2: #6f665d;
+    --peach: #f4b89c;
+    --peach-soft: #f8d9c8;
+    --sage: #cfe0c8;
+    --lavender: #dad3ee;
+    --butter: #f3e6b8;
+    --chip: #f3eee6;
+    --line: #e6dfd4;
+    --link: #8a4a2e;
+    --cta-text: #2a1206;
+    --danger: #b3433c;
+    width: 290px;
+    max-width: 100%;
+    height: 610px;
+    flex: none;
+    background: var(--canvas);
+    color: var(--text);
+    border-radius: 38px;
+    border: 7px solid var(--bezel);
+    overflow: hidden;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    font-size: 13px;
+    line-height: 1.35;
+    box-shadow: 0 18px 40px rgba(40, 25, 10, 0.18);
+  }
+  .phone * {
+    box-sizing: border-box;
+  }
+  .amt {
+    font-family: var(--font-amount);
+    font-variant-numeric: tabular-nums;
+  }
+  .nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 30px 14px 8px;
+    font-size: 14px;
+    flex: none;
+  }
+  .nav .link {
+    color: var(--link);
+  }
+  .nav .title {
+    font-weight: 600;
+  }
+  .nav .big {
+    font-family: var(--font-amount);
+    font-size: 24px;
+  }
+  .body {
+    flex: 1;
+    min-height: 0;
+    padding: 4px 12px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow: hidden;
+  }
+
+  .photo {
+    position: relative;
+    border-radius: 20px;
+    overflow: hidden;
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, var(--sage), var(--butter));
+  }
+  .photo.tall {
+    height: 250px;
+  }
+  .photo.mid {
+    height: 150px;
+  }
+  .photo.small {
+    height: 110px;
+    border-radius: 0;
+  }
+  .receipt {
+    width: 70px;
+    height: 96px;
+    background: #fffdf9;
+    border-radius: 4px;
+    transform: rotate(3deg);
+    padding: 12px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    box-shadow: 0 6px 14px rgba(90, 60, 30, 0.15);
+  }
+  .receipt i {
+    display: block;
+    height: 3px;
+    border-radius: 2px;
+    background: #e6dfd4;
+  }
+  .receipt i:nth-child(2) {
+    width: 70%;
+  }
+  .receipt i:nth-child(4) {
+    width: 50%;
+  }
+  .overlay {
+    position: absolute;
+    inset: auto 0 0 0;
+    padding: 40px 12px 12px;
+    background: linear-gradient(transparent, rgba(31, 27, 24, 0.94));
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .overlay .t {
+    font-weight: 600;
+    font-size: 14px;
+  }
+  .overlay .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .overlay .a {
+    font-size: 22px;
+  }
+  .overlay .sub {
+    font-size: 11px;
+    opacity: 0.85;
+  }
+  .tag {
+    background: rgba(255, 255, 255, 0.16);
+    border-radius: 10px;
+    padding: 4px 8px;
+    font-size: 11px;
+    font-weight: 500;
+  }
+  .from {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    background: rgba(31, 27, 24, 0.6);
+    color: #fff;
+    border-radius: 10px;
+    padding: 3px 8px;
+    font-size: 11px;
+  }
+
+  .card {
+    background: var(--card);
+    border-radius: 18px;
+    overflow: hidden;
+    flex: none;
+  }
+  .rowi {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 11px 14px;
+    min-height: 44px;
+  }
+  .rowi + .rowi {
+    border-top: 1px solid var(--line);
+  }
+  .rowi .l {
+    color: var(--text-2);
+    font-size: 12px;
+    flex: none;
+  }
+  .rowi .v {
+    font-weight: 500;
+    text-align: right;
+    min-width: 0;
+  }
+  .rowi.hl {
+    background: #fff6ef;
+  }
+  .chev {
+    color: var(--text-2);
+    margin-left: 4px;
+  }
+
+  .av {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 13px;
+    color: var(--text);
+    flex: none;
+  }
+  .av.s {
+    width: 22px;
+    height: 22px;
+    font-size: 10px;
+    border: 2px solid var(--card);
+  }
+  .av.l {
+    width: 64px;
+    height: 64px;
+    font-size: 24px;
+  }
+  .av.c1 {
+    background: var(--peach-soft);
+  }
+  .av.c2 {
+    background: var(--sage);
+  }
+  .av.c3 {
+    background: var(--lavender);
+  }
+  .av.c4 {
+    background: var(--butter);
+  }
+  .av.c0 {
+    background: var(--chip);
+    border: 1px dashed #b9ad9c;
+  }
+  .stack {
+    display: inline-flex;
+  }
+  .stack .av + .av {
+    margin-left: -7px;
+  }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 999px;
+    padding: 3px 9px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #2a2522;
+    white-space: nowrap;
+  }
+  .pill.wait {
+    background: #f3e6b8;
+  }
+  .pill.owe {
+    background: #f8d9c8;
+  }
+  .pill.claim {
+    background: #dad3ee;
+  }
+  .pill.done {
+    background: #cfe0c8;
+    color: #2f4a2a;
+  }
+  .pill.no {
+    background: transparent;
+    border: 1px solid #b9ad9c;
+  }
+
+  .btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 46px;
+    border-radius: 23px;
+    background: var(--peach);
+    color: var(--cta-text);
+    font-weight: 600;
+    font-size: 14px;
+    flex: none;
+    box-shadow: 0 8px 16px rgba(138, 74, 46, 0.22);
+  }
+  .btn.ghost {
+    background: transparent;
+    box-shadow: none;
+    color: var(--link);
+    min-height: 40px;
+    font-weight: 500;
+  }
+  .btn.danger {
+    color: var(--danger);
+  }
+  .mini {
+    display: inline-flex;
+    align-items: center;
+    min-height: 30px;
+    padding: 0 11px;
+    border-radius: 15px;
+    background: var(--chip);
+    color: var(--link);
+    font-weight: 600;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .mini.solid {
+    background: var(--peach);
+    color: var(--cta-text);
+  }
+  .spacer {
+    flex: 1;
+  }
+  .hint {
+    color: var(--text-2);
+    font-size: 11.5px;
+    text-align: center;
+  }
+  .sec {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-2);
+    padding: 2px 4px 0;
+  }
+
+  /* Ticket stubs */
+  .stub {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--card);
+    border-radius: 14px;
+    padding: 9px 12px 9px 14px;
+    min-height: 52px;
+    flex: none;
+  }
+  .stub::before,
+  .stub::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--stub-bg, var(--canvas));
+    transform: translateY(-50%);
+  }
+  .stub::before {
+    left: -6px;
+  }
+  .stub::after {
+    right: -6px;
+  }
+  .stub .n {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .stub .n b {
+    font-weight: 600;
+  }
+  .stub .x {
+    font-size: 15px;
+  }
+  .stub .x.edit {
+    border-bottom: 1.5px dashed #b9ad9c;
+  }
+  .perf {
+    border-top: 2px dashed var(--line);
+    margin: 0;
+    flex: none;
+  }
+
+  /* Sheet */
+  .dim {
+    position: absolute;
+    inset: 0;
+    background: rgba(31, 27, 24, 0.5);
+  }
+  .sheet {
+    position: absolute;
+    inset: 86px 0 0 0;
+    background: var(--canvas);
+    border-radius: 26px 26px 0 0;
+    padding: 8px 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    --stub-bg: var(--canvas);
+  }
+  .grab {
+    width: 36px;
+    height: 4px;
+    border-radius: 2px;
+    background: #cdc3b4;
+    align-self: center;
+    flex: none;
+  }
+  .total {
+    text-align: center;
+  }
+  .total .a {
+    font-size: 30px;
+    line-height: 1.1;
+  }
+  .total span {
+    color: var(--text-2);
+    font-size: 12px;
+  }
+  .strip {
+    display: flex;
+    gap: 6px;
+    overflow: hidden;
+    padding: 2px;
+    flex: none;
+  }
+  .pick {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    font-size: 10.5px;
+    color: var(--text-2);
+    width: 37px;
+    flex: none;
+    text-align: center;
+  }
+  .pick .av {
+    width: 34px;
+    height: 34px;
+  }
+  .pick.on {
+    color: var(--text);
+    font-weight: 600;
+  }
+  .pick.on .av {
+    outline: 2.5px solid var(--link);
+    outline-offset: 1.5px;
+  }
+
+  /* Ticket card */
+  .ticket {
+    background: var(--card);
+    border-radius: 22px;
+    overflow: hidden;
+    flex: none;
+    --stub-bg: var(--card);
+    display: flex;
+    flex-direction: column;
+  }
+  .ticket .pad {
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .ticket .cut {
+    position: relative;
+  }
+  .ticket .cut::before,
+  .ticket .cut::after {
+    content: '';
+    position: absolute;
+    top: -9px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--canvas);
+  }
+  .ticket .cut::before {
+    left: -9px;
+  }
+  .ticket .cut::after {
+    right: -9px;
+  }
+  .ticket .stub {
+    border-radius: 0;
+    padding-inline: 14px;
+  }
+  .ticket .stub::before,
+  .ticket .stub::after {
+    display: none;
+  }
+  .ticket .stub + .stub {
+    border-top: 1px solid var(--line);
+  }
+
+  .tiles {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    flex: none;
+  }
+  .tile {
+    background: var(--card);
+    border-radius: 16px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .tile span {
+    font-size: 11px;
+    color: var(--text-2);
+  }
+  .tile .a {
+    font-size: 17px;
+  }
+  .todo {
+    background: var(--card);
+    border-radius: 16px;
+    padding: 10px 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: none;
+  }
+  .todo .n {
+    flex: 1;
+    min-width: 0;
+  }
+  .todo .n b {
+    display: block;
+    font-weight: 600;
+  }
+  .todo .n span {
+    color: var(--text-2);
+    font-size: 11.5px;
+  }
+  .fr {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    min-height: 50px;
+  }
+  .fr + .fr {
+    border-top: 1px solid var(--line);
+  }
+  .fr .n {
+    flex: 1;
+    min-width: 0;
+    font-weight: 600;
+  }
+  .fr .bal {
+    text-align: right;
+    font-size: 11.5px;
+    color: var(--text-2);
+  }
+  .fr .bal b {
+    display: block;
+    font-size: 14px;
+    color: var(--text);
+  }
+  .fr .bal.me b {
+    color: var(--danger);
+  }
+  .fr .bal.them b {
+    color: #2f4a2a;
+  }
+
+  .tabs {
+    flex: none;
+    margin: 0 12px 12px;
+    height: 54px;
+    border-radius: 27px;
+    background: rgba(255, 253, 249, 0.92);
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    align-items: center;
+    text-align: center;
+    font-size: 10.5px;
+    color: #5a524a;
+    box-shadow: 0 8px 20px rgba(90, 60, 30, 0.12);
+  }
+  .tabs div {
+    position: relative;
+  }
+  .tabs .on {
+    color: var(--link);
+    font-weight: 700;
+  }
+  .badge {
+    position: absolute;
+    top: -12px;
+    left: calc(50% + 17px);
+    min-width: 16px;
+    height: 16px;
+    border-radius: 8px;
+    background: var(--danger);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 16px;
+  }
+  .center {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    text-align: center;
+  }
+  .qr {
+    background: #fff;
+    border-radius: 18px;
+    padding: 12px;
+    flex: none;
+    align-self: center;
+    line-height: 0;
+  }
+  .field {
+    background: var(--card);
+    border-radius: 14px;
+    padding: 12px 14px;
+    color: var(--text-2);
+    flex: none;
+    display: flex;
+    justify-content: space-between;
+  }
+</style>
+
+<div class="wrap">
+  <header class="brief">
+    <span class="eyebrow">Billet · DEV-72 · Mockup đề xuất</span>
+    <h1>Bạn bè và chia bill</h1>
+    <p>
+      Bảy màn hình của luồng chia bill trên app Expo, dựng bằng màu và kiểu chữ hiện có của app. Câu
+      chuyện xuyên suốt: Linh trả 600.000₫ tiền lẩu và chia cho Minh và Hà. Mỗi khung ghi rõ đang
+      nhìn từ phía ai.
+    </p>
+    <p>
+      Bill là tấm vé, phần của mỗi người là một cuống vé. Cơ chế, API và dữ liệu nằm trong
+      <code>docs/technical-design/06-friends-bill-split.md</code>.
+    </p>
+  </header>
+
+  <div class="legend" aria-label="Trạng thái của cuống vé">
+    <strong>Trạng thái cuống vé</strong>
+    <span class="item"><span class="pill wait">Chờ nhận</span> bạn chưa phản hồi</span>
+    <span class="item"><span class="pill owe">Chưa trả</span> đã nhận vào nhật ký</span>
+    <span class="item"><span class="pill claim">Báo đã trả</span> chờ người trả xác nhận</span>
+    <span class="item"><span class="pill done">Đã trả</span> xong</span>
+    <span class="item"
+      ><span class="pill no" style="color: var(--ink)">Từ chối</span> người trả cần xử lý</span
+    >
+  </div>
+
+  <section class="screens" aria-label="Các màn hình">
+    <!-- 1 -->
+    <figure>
+      <div class="phone" role="img" aria-label="Màn chi tiết khoản chi có hàng Chia bill">
+        <div class="nav">
+          <span class="link">‹ Journal</span><span class="title">Chi tiết</span
+          ><span class="link" style="font-weight: 600">Sửa</span>
+        </div>
+        <div class="body">
+          <div class="photo tall">
+            <div class="receipt"><i></i><i></i><i></i><i></i><i></i></div>
+            <div class="overlay">
+              <span class="t">Lẩu Phan cuối tuần</span>
+              <div class="row">
+                <span class="a amt">200.000₫</span><span class="tag">Ăn uống</span>
+              </div>
+              <span class="sub">Phần của bạn · đã trả 600.000₫</span>
+            </div>
+          </div>
+          <div class="card">
+            <div class="rowi">
+              <span class="l">Thời gian</span><span class="v">Hôm nay · 19:42</span>
+            </div>
+            <div class="rowi"><span class="l">Cửa hàng</span><span class="v">Lẩu Phan</span></div>
+            <div class="rowi hl">
+              <span class="l">Chia bill</span>
+              <span class="v" style="display: flex; align-items: center; gap: 8px">
+                <span class="stack"
+                  ><span class="av s c1">L</span><span class="av s c2">M</span
+                  ><span class="av s c3">H</span></span
+                >
+                1/3 đã trả<span class="chev">›</span>
+              </span>
+            </div>
+          </div>
+          <div class="btn ghost danger">Xóa khoản chi</div>
+        </div>
+      </div>
+      <figcaption>
+        <span class="who">1 · Linh (người trả)</span>
+        <h2>Chi tiết khoản chi</h2>
+        <p>
+          Thêm một hàng Chia bill vào thẻ chi tiết đã có. Trước khi chia hàng chỉ ghi "Chia với bạn
+          bè ›". Sau khi chia, ảnh hiện phần của Linh, dòng phụ giữ con số đã trả.
+        </p>
+      </figcaption>
+    </figure>
+
+    <!-- 2 -->
+    <figure>
+      <div class="phone" role="img" aria-label="Sheet chia bill: chọn người và số tiền">
+        <div class="body" style="padding-top: 34px">
+          <div class="photo mid">
+            <div class="receipt"><i></i><i></i><i></i><i></i><i></i></div>
+          </div>
+        </div>
+        <div class="dim"></div>
+        <div class="sheet">
+          <div class="grab"></div>
+          <div class="total">
+            <div class="a amt">600.000₫</div>
+            <span>Lẩu Phan cuối tuần</span>
+          </div>
+          <div class="strip">
+            <div class="pick on"><span class="av c2">M</span>Minh</div>
+            <div class="pick on"><span class="av c3">H</span>Hà</div>
+            <div class="pick"><span class="av c4">T</span>Tú</div>
+            <div class="pick"><span class="av c1">V</span>Vy</div>
+            <div class="pick"><span class="av c0">+</span>Khách</div>
+            <div class="pick"><span class="av c0">▦</span>Quét QR</div>
+          </div>
+          <div class="stub">
+            <span class="av c1">L</span>
+            <div class="n"><b>Bạn</b></div>
+            <span class="x amt">200.000₫</span>
+          </div>
+          <div class="stub">
+            <span class="av c2">M</span>
+            <div class="n"><b>Minh</b></div>
+            <span class="x amt edit">200.000₫</span>
+          </div>
+          <div class="stub">
+            <span class="av c3">H</span>
+            <div class="n"><b>Hà</b></div>
+            <span class="x amt edit">200.000₫</span>
+          </div>
+          <p class="hint">Chạm số tiền để nhập tay. Phần còn lại tự chia đều.</p>
+          <div class="spacer"></div>
+          <div class="btn">Chia 600.000₫ cho 3 người</div>
+        </div>
+      </div>
+      <figcaption>
+        <span class="who">2 · Linh (người trả)</span>
+        <h2>Sheet chia bill</h2>
+        <p>
+          Chạm avatar để thêm người, tiền chia đều lại ngay. Nhập tay một số tiền thì cuống đó được
+          ghim. Khách và Quét QR nằm cùng dải, nên kết bạn tại bàn không cần rời sheet.
+        </p>
+      </figcaption>
+    </figure>
+
+    <!-- 3 -->
+    <figure>
+      <div class="phone" role="img" aria-label="Vé đã chia, phía người trả">
+        <div class="nav">
+          <span class="link">‹ Chi tiết</span><span class="title">Chia bill</span
+          ><span class="link" style="font-weight: 600">Sửa</span>
+        </div>
+        <div class="body">
+          <div class="ticket">
+            <div class="photo small">
+              <div class="receipt" style="transform: rotate(-4deg) scale(0.8)">
+                <i></i><i></i><i></i><i></i><i></i>
+              </div>
+            </div>
+            <div class="pad">
+              <span style="color: var(--text-2); font-size: 12px"
+                >Lẩu Phan cuối tuần · Hôm nay</span
+              >
+              <div style="display: flex; flex-direction: column; gap: 2px">
+                <span class="amt" style="font-size: 24px">600.000₫</span
+                ><span style="color: var(--text-2); font-size: 12px">còn được nợ 400.000₫</span>
+              </div>
+            </div>
+            <div class="cut"><hr class="perf" /></div>
+            <div class="stub">
+              <span class="av c1">L</span>
+              <div class="n">
+                <b>Bạn</b><span><span class="pill done">Đã trả</span></span>
+              </div>
+              <span class="x amt">200.000₫</span>
+            </div>
+            <div class="stub">
+              <span class="av c2">M</span>
+              <div class="n">
+                <b>Minh</b
+                ><span
+                  ><span class="amt">200.000₫</span>
+                  <span class="pill claim">Báo đã trả</span></span
+                >
+              </div>
+              <span class="mini solid">Đã nhận tiền</span>
+            </div>
+            <div class="stub">
+              <span class="av c3">H</span>
+              <div class="n">
+                <b>Hà</b
+                ><span
+                  ><span class="amt">200.000₫</span> <span class="pill wait">Chờ nhận</span></span
+                >
+              </div>
+              <span class="mini">Nhắc</span>
+            </div>
+          </div>
+          <div class="spacer"></div>
+          <div class="btn ghost danger">Hủy chia bill</div>
+        </div>
+      </div>
+      <figcaption>
+        <span class="who">3 · Linh (người trả)</span>
+        <h2>Vé đã chia</h2>
+        <p>
+          Một tấm vé, mỗi người một cuống. Mỗi cuống chỉ có một hành động theo trạng thái: xác nhận
+          đã nhận tiền hoặc nhắc. Hủy chia trả khoản chi của Linh về 600.000₫ và không xóa khoản của
+          ai.
+        </p>
+      </figcaption>
+    </figure>
+
+    <!-- 4 -->
+    <figure>
+      <div class="phone" role="img" aria-label="Cuống vé gửi tới người được chia">
+        <div class="nav">
+          <span class="link">Đóng</span><span class="title">Linh chia bill với bạn</span
+          ><span style="width: 34px"></span>
+        </div>
+        <div class="body">
+          <div class="ticket">
+            <div class="photo mid" style="border-radius: 0">
+              <div class="receipt"><i></i><i></i><i></i><i></i><i></i></div>
+              <span class="from">Ảnh của Linh</span>
+            </div>
+            <div class="pad">
+              <b style="font-size: 14px">Lẩu Phan cuối tuần</b>
+              <span style="color: var(--text-2); font-size: 12px"
+                >Linh đã trả 600.000₫ · cùng bill: Hà</span
+              >
+            </div>
+            <div class="cut"><hr class="perf" /></div>
+            <div class="pad center" style="padding-block: 14px">
+              <span style="color: var(--text-2); font-size: 12px">Phần của bạn</span>
+              <span class="amt" style="font-size: 32px; line-height: 1.1">200.000₫</span>
+              <span class="mini" style="color: var(--text)">Ăn uống ▾</span>
+            </div>
+          </div>
+          <div class="spacer"></div>
+          <div class="btn">Nhận vào nhật ký</div>
+          <div class="btn ghost">Không phải của mình</div>
+        </div>
+      </div>
+      <figcaption>
+        <span class="who">4 · Minh (người được chia)</span>
+        <h2>Cuống vé</h2>
+        <p>
+          Mở từ push hoặc mục Cần bạn xử lý. Minh thấy ảnh của Linh và đúng một con số cần quan tâm.
+          Danh mục chọn sẵn, một chạm là khoản 200.000₫ vào nhật ký của Minh. Không bấm thì nhật ký
+          không đổi.
+        </p>
+      </figcaption>
+    </figure>
+
+    <!-- 5 -->
+    <figure>
+      <div class="phone" role="img" aria-label="Tab Bạn bè với việc cần xử lý và số dư">
+        <div class="nav"><span class="big">Bạn bè</span><span class="mini">＋ Thêm bạn</span></div>
+        <div class="body">
+          <span class="sec">Cần bạn xử lý</span>
+          <div class="todo">
+            <span class="av c1">L</span>
+            <div class="n">
+              <b>Linh chia bill với bạn</b><span>Lẩu Phan · phần bạn 200.000₫</span>
+            </div>
+            <span class="mini solid">Xem</span>
+          </div>
+          <div class="todo">
+            <span class="av c1">V</span>
+            <div class="n"><b>Vy báo đã trả 150.000₫</b><span>Cà phê sáng thứ Bảy</span></div>
+            <span class="mini">Đã nhận</span>
+          </div>
+          <div class="tiles">
+            <div class="tile"><span>Bạn được nợ</span><span class="a amt">350.000₫</span></div>
+            <div class="tile"><span>Bạn nợ</span><span class="a amt">200.000₫</span></div>
+          </div>
+          <div class="card">
+            <div class="fr">
+              <span class="av c1">L</span><span class="n">Linh</span
+              ><span class="bal me">bạn nợ<b class="amt">200.000₫</b></span>
+            </div>
+            <div class="fr">
+              <span class="av c4">T</span><span class="n">Tú</span
+              ><span class="bal them">nợ bạn<b class="amt">200.000₫</b></span>
+            </div>
+            <div class="fr">
+              <span class="av c1">V</span><span class="n">Vy</span
+              ><span class="bal them">nợ bạn<b class="amt">150.000₫</b></span>
+            </div>
+            <div class="fr">
+              <span class="av c3">H</span><span class="n">Hà</span><span class="bal">hết nợ</span>
+            </div>
+          </div>
+        </div>
+        <div class="tabs">
+          <div>Bảng</div>
+          <div>Nhật ký</div>
+          <div>Thống kê</div>
+          <div class="on">Bạn bè<span class="badge">2</span></div>
+        </div>
+      </div>
+      <figcaption>
+        <span class="who">5 · Minh</span>
+        <h2>Tab Bạn bè</h2>
+        <p>
+          Tab thứ tư. Việc cần làm ở trên cùng và thay cho hộp thông báo. Mỗi người bạn chỉ có một
+          con số, luôn kèm chữ "bạn nợ" hoặc "nợ bạn" để không phải đoán theo màu.
+        </p>
+      </figcaption>
+    </figure>
+
+    <!-- 6 -->
+    <figure>
+      <div class="phone" role="img" aria-label="Trang một người bạn với số dư và lịch sử bill">
+        <div class="nav">
+          <span class="link">‹ Bạn bè</span><span class="title">Linh</span
+          ><span class="link">•••</span>
+        </div>
+        <div class="body">
+          <div class="center" style="padding: 6px 0 2px">
+            <span class="av l c1">L</span>
+            <span style="color: var(--text-2); font-size: 12px">Bạn nợ Linh</span>
+            <span class="amt" style="font-size: 30px; line-height: 1.1">200.000₫</span>
+          </div>
+          <div class="btn">Mình đã trả 200.000₫</div>
+          <span class="sec">Bill chung</span>
+          <div class="stub">
+            <div class="n">
+              <b>Lẩu Phan cuối tuần</b
+              ><span style="color: var(--text-2); font-size: 11.5px">Hôm nay · Linh trả</span>
+            </div>
+            <div style="text-align: right">
+              <div class="x amt">200.000₫</div>
+              <span class="pill owe">Bạn nợ</span>
+            </div>
+          </div>
+          <div class="stub">
+            <div class="n">
+              <b>Cà phê Là Việt</b
+              ><span style="color: var(--text-2); font-size: 11.5px">02/11 · Bạn trả</span>
+            </div>
+            <div style="text-align: right">
+              <div class="x amt">45.000₫</div>
+              <span class="pill done">Đã trả</span>
+            </div>
+          </div>
+          <div class="stub">
+            <div class="n">
+              <b>Karaoke sinh nhật Hà</b
+              ><span style="color: var(--text-2); font-size: 11.5px">28/10 · Linh trả</span>
+            </div>
+            <div style="text-align: right">
+              <div class="x amt">120.000₫</div>
+              <span class="pill done">Đã trả</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <figcaption>
+        <span class="who">6 · Minh</span>
+        <h2>Một người bạn</h2>
+        <p>
+          Số dư lớn và một nút cho việc hay làm nhất. Nếu Linh nợ Minh, nút đổi thành "Đã nhận
+          tiền". Lịch sử dùng lại hình cuống vé. Menu ••• chứa hủy kết bạn và chặn.
+        </p>
+      </figcaption>
+    </figure>
+
+    <!-- 7 -->
+    <figure>
+      <div class="phone" role="img" aria-label="Màn thêm bạn bằng mã QR, link hoặc username">
+        <div class="nav">
+          <span class="link">Đóng</span><span class="title">Thêm bạn</span
+          ><span style="width: 34px"></span>
+        </div>
+        <div class="body">
+          <div class="center" style="padding-top: 6px">
+            <div class="qr">
+              <canvas id="qr" width="168" height="168" aria-hidden="true"></canvas>
+            </div>
+            <b style="font-size: 15px">Minh Nguyễn</b>
+            <span style="color: var(--text-2)">@minh.ng · Đưa mã này cho người ngồi cùng bàn</span>
+          </div>
+          <div class="btn">Quét mã của bạn bè</div>
+          <div class="btn ghost">Chia sẻ link mời</div>
+          <span class="sec">Hoặc tìm theo username</span>
+          <div class="field">
+            <span>@username</span
+            ><span style="color: var(--link); font-weight: 600">Gửi lời mời</span>
+          </div>
+          <p class="hint">Quét mã là thành bạn ngay. Tìm theo username cần người kia đồng ý.</p>
+        </div>
+      </div>
+      <figcaption>
+        <span class="who">7 · Minh</span>
+        <h2>Thêm bạn</h2>
+        <p>
+          Mã QR đứng đầu vì tình huống chính là đang ngồi cùng bàn. Màn này cũng là trạng thái rỗng
+          của tab Bạn bè khi chưa có ai.
+        </p>
+      </figcaption>
+    </figure>
+  </section>
+</div>
+
+<script>
+  // Placeholder QR pattern for the mockup only; it does not encode anything.
+  ;(function () {
+    var c = document.getElementById('qr')
+    if (!c || !c.getContext) return
+    var g = c.getContext('2d'),
+      n = 21,
+      s = c.width / n,
+      seed = 72
+    function rnd() {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff
+      return seed / 0x7fffffff
+    }
+    g.fillStyle = '#fff'
+    g.fillRect(0, 0, c.width, c.height)
+    g.fillStyle = '#2a2522'
+    for (var y = 0; y < n; y++)
+      for (var x = 0; x < n; x++) {
+        var corner = (x < 8 && y < 8) || (x > n - 9 && y < 8) || (x < 8 && y > n - 9)
+        if (!corner && rnd() > 0.52) g.fillRect(x * s, y * s, s, s)
+      }
+    ;[
+      [0, 0],
+      [n - 7, 0],
+      [0, n - 7],
+    ].forEach(function (p) {
+      g.fillStyle = '#2a2522'
+      g.fillRect(p[0] * s, p[1] * s, 7 * s, 7 * s)
+      g.fillStyle = '#fff'
+      g.fillRect((p[0] + 1) * s, (p[1] + 1) * s, 5 * s, 5 * s)
+      g.fillStyle = '#2a2522'
+      g.fillRect((p[0] + 2) * s, (p[1] + 2) * s, 3 * s, 3 * s)
+    })
+  })()
+</script>
