@@ -74,7 +74,7 @@ Run `pnpm prebuild` again after adding a native dependency, changing a config pl
 
 ### Test Expo share intake
 
-Share intake requires the generated development client; Expo Go and the web export intentionally disable the native adapter. The config plugin generates the iOS Share Extension with App Group `group.app.billet.mobile`, bundle ID `app.billet.mobile.share-extension`, and the Android single-image `ACTION_SEND` filter with `MainActivity.launchMode=singleTask`. Enable the same App Group for both iOS identifiers in Apple Developer before signing a device or release build.
+Share intake requires the generated development client; Expo Go and the web export intentionally disable the native adapter. The config plugin generates the iOS Share Extension with App Group `group.vn.devt.billet`, bundle ID `vn.devt.billet.share-extension`, and the Android single-image `ACTION_SEND` filter with `MainActivity.launchMode=singleTask`. Enable the same App Group for both iOS identifiers in Apple Developer before signing a device or release build.
 
 After `pnpm prebuild`, build the client with `pnpm run:ios` or `pnpm run:android`. On iOS Simulator, add a PNG or JPEG to Photos, share it, and select Billet; device validation must also use a signed build because extension signing and source-app behavior can differ from Simulator. On Android emulator or device, share one image from Photos or Files and select Billet. Verify the image opens in review only after login and biometric unlock, can be discarded or saved once, does not return after reopening from Recents, and expires or is removed on logout. PDF, text, links, and multiple images are intentionally unsupported.
 
@@ -132,8 +132,10 @@ See [AGENTS.md](../AGENTS.md) for repository rules and completion checks.
 
 ## Versions and changelogs
 
-The server, web, and Expo apps are versioned independently with [Changesets](https://github.com/changesets/changesets). For a change that affects a shipped app, run `pnpm changeset`, select every affected app, choose the SemVer bump, and commit the generated `.changeset/*.md` file with the code. Pure documentation, test, refactor, and CI changes do not need a changeset.
+The server and web apps are versioned independently with [Changesets](https://github.com/changesets/changesets). For a change that affects a shipped app, run `pnpm changeset`, select every affected app, choose the SemVer bump, and commit the generated `.changeset/*.md` file with the code. Pure documentation, test, refactor, and CI changes do not need a changeset.
 
 After changes reach `main`, the release metadata workflow maintains a Version Packages pull request. That pull request consumes pending changesets and updates the selected app manifests and their `apps/<app>/CHANGELOG.md` files.
 
 Run `pnpm release:check` locally to validate the release metadata.
+
+The Expo app is a standalone pnpm project outside the root workspace, so Changesets does not version it; App Store and Google Play builds and their versions follow the [release guide](./release-guide.md).

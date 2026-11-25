@@ -13,11 +13,12 @@ Billet là nhật ký chi tiêu bằng hình ảnh: ghi nhanh, giữ ngữ cản
 | [Technical Design — Nhận ảnh chia sẻ từ app khác](./technical-design/05-share-intake.md)             | Share target trên Expo, share inbox cục bộ, luồng vào màn hình review và quyền riêng tư của biên lai                                                 | Đã triển khai local; chờ kiểm chứng thiết bị     |
 | [Implementation Plan — Nhận ảnh chia sẻ từ app khác](./implementation-plans/05-share-intake.md)      | Spike thiết bị, các giai đoạn triển khai, file bị ảnh hưởng và issue đề xuất cho thiết kế 05                                                         | Đã triển khai local; chờ kiểm chứng thiết bị     |
 | [Technical Design — Bạn bè và chia bill](./technical-design/06-friends-bill-split.md)                | Kết bạn bằng QR/link/username, chia bill từ khoản chi, cuống vé, công nợ và UI/UX kèm [mockup](./technical-design/06-friends-bill-split-mockup.html) | Đề xuất; chờ Product chốt phạm vi                |
+| [Release guide — App Store và Google Play](./release-guide.md)                                       | Build EAS, ký, hồ sơ store, quyền riêng tư và quy trình phát hành app Expo                                                                           | Hiện hành; chưa phát hành bản nào                |
 | [Logo Billet](./brand/logo.md)                                                                       | Wordmark đã chốt, logo vuông đang chọn, bảng màu và picker HTML                                                                                      | Đã chốt                                          |
 | [Bảng màu Billet](./brand/colors.md)                                                                 | Thang màu OKLCH, token sáng/tối, màu danh mục và color picker                                                                                        | Đề xuất; chưa áp dụng vào app                    |
 | [Mẫu Technical Design](./technical-design/00-template.md)                                            | Khung tài liệu cho thiết kế mới                                                                                                                      | Template                                         |
 
-Hướng dẫn thiết lập, chạy, Docker, cấu hình và phát hành nằm trong [Development guide](./development-guide.md).
+Hướng dẫn thiết lập, chạy, Docker, cấu hình và phát hành nằm trong [Development guide](./development-guide.md); phát hành lên store nằm trong [Release guide](./release-guide.md).
 
 Đọc BRD trước để hiểu phạm vi, rồi backend và tài liệu theo feature. Các ngưỡng chất lượng/latency trong thiết kế gợi ý từ ảnh là mục tiêu cần benchmark.
 
