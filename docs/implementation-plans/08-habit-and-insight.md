@@ -4,7 +4,7 @@
 | ---------- | ----------------------------------------------------------------------------------------------- |
 | Thiết kế   | [Technical Design 08 — Thói quen và hiểu chi tiêu](../technical-design/08-habit-and-insight.md) |
 | Phạm vi    | `apps/server`, `apps/expo`; `apps/web` chỉ cần giữ tương thích contract                         |
-| Trạng thái | Kế hoạch; chưa triển khai                                                                       |
+| Trạng thái | Đang triển khai: server giai đoạn 0 (budget timezone) và giai đoạn 1 (mục 1–4) đã xong local    |
 | Cập nhật   | 2026-12-17                                                                                      |
 | Issue      | TBD (tạo theo mục 4 sau khi Product chốt phạm vi)                                               |
 
@@ -32,6 +32,16 @@
 | `expo/features/settings/screens/settings-screen.tsx`     | Các section `budget`, `reminder`, `appearance`… trong một file 909 dòng; section mới sẽ tách thành file riêng                     |
 
 ## 3. Các giai đoạn
+
+### Tiến độ
+
+| Phần                                                    | Trạng thái                                                                         |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| GĐ 0.1–0.2 Push Firebase                                | Chưa làm: cần development build, file cấu hình Firebase qua EAS secret và máy thật |
+| GĐ 0.3 Budget theo timezone                             | Xong local (`budget/cycle.ts`, `BudgetService.overview`)                           |
+| GĐ 0.4 `Skeleton`, `PermissionPrimer`                   | Chưa làm                                                                           |
+| GĐ 1.1–1.4 Migration, `budget`, `user`, `report` server | Xong local; migration kiểm up/down trên bản sao schema dev                         |
+| GĐ 1.5 Expo                                             | Chờ merge thay đổi đang dở ở `features/statistics` và `features/journal` (mục 1)   |
 
 ### Giai đoạn 0 — Nền tảng: push trên Expo và sửa timezone của budget
 

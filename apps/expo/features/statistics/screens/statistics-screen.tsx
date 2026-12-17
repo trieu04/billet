@@ -1,64 +1,106 @@
+import { Feather } from '@expo/vector-icons'
+import { router, useFocusEffect } from 'expo-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Animated, ScrollView, type ScrollViewInstance, StyleSheet, Text, View } from 'react-native'
-import { useFocusEffect } from 'expo-router'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
-import Svg, { Circle } from 'react-native-svg'
 
+import { apiRequest } from '@/features/api/client'
+import { formatMoney, localDate } from '@/features/api/format'
+import type { Budget, Category, SpendingReport } from '@/features/api/types'
+import { useApiResource } from '@/features/api/use-api-resource'
 import { cardShadow } from '@/features/ui/card'
 import { headerHeight } from '@/features/ui/header-metrics'
-import { AnimatedPressable, useEntranceAnimation, useReducedMotion } from '@/features/ui/motion'
+import { AnimatedPressable, useEntranceAnimation } from '@/features/ui/motion'
 import { colors, fonts } from '@/features/ui/theme'
-import { apiRequest } from '@/features/api/client'
-import { formatMoney } from '@/features/api/format'
-import type { SpendingReport } from '@/features/api/types'
-import { useApiResource } from '@/features/api/use-api-resource'
-import { reportRange, statisticsPeriods, type StatisticsPeriod } from './statistics-model'
+import { BudgetCard } from '../components/budget-card'
+import { CategoryBreakdown } from '../components/category-breakdown'
+import { type Highlight, HighlightGrid } from '../components/highlight-grid'
+import { PeriodSwitcher } from '../components/period-switcher'
+import { SpendingChart } from '../components/spending-chart'
+import {
+  averageMinor,
+  budgetMonthLabel,
+  budgetPace,
+  type ChartBucket,
+  chartBuckets,
+  comparisonSummary,
+  defaultBucketKey,
+  elapsedDays,
+  formatInsightDay,
+  peakBucket,
+  periodTitle,
+  reportQuery,
+  type ReportWindow,
+  reportWindow,
+  type StatisticsPeriod,
+} from './statistics-model'
 
-const days = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
-const palette = [colors.peach, colors.sage, colors.lavender, colors.butter]
+const currency = 'VND'
+
+function deviceTimezone() {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Ho_Chi_Minh'
+}
 
 export function StatisticsScreen() {
-  const [period, setPeriod] = useState<StatisticsPeriod>('Hôm nay')
-  const [rangeAnchor, setRangeAnchor] = useState(() => new Date())
   const insets = useSafeAreaInsets()
-  const firstFocus = useRef(true)
   const scrollRef = useRef<ScrollViewInstance>(null)
-  const reducedMotion = useReducedMotion()
-  const [chartProgress] = useState(() => new Animated.Value(0))
-  const chartEntrance = useEntranceAnimation(50, 8)
-  const range = useMemo(() => reportRange(period, rangeAnchor), [period, rangeAnchor])
-  const load = useCallback(
-    (token: string) =>
-      apiRequest<SpendingReport>(
-        `/reports/spending?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}&currency=VND&timezone=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Ho_Chi_Minh')}&granularity=${range.granularity}`,
-        { token },
-      ),
-    [range],
+  const firstFocus = useRef(true)
+  const [period, setPeriod] = useState<StatisticsPeriod>('week')
+  const [offset, setOffset] = useState(0)
+  const [today, setToday] = useState(() => new Date())
+  const todayRef = useRef(today)
+  const [selectedKey, setSelectedKey] = useState<string | null>(null)
+  // Months follow the budget cycle; its start day arrives with the first budget overview.
+  const [cycleStartDay, setCycleStartDay] = useState(1)
+  const requested = useMemo(
+    () => reportWindow(period, offset, today, cycleStartDay),
+    [cycleStartDay, offset, period, today],
   )
-  const { data: report, error, loading } = useApiResource(load)
-  const maximum = Math.max(...(report?.series.map((item) => Number(item.totalMinor)) ?? [0]), 1)
-  const bars = days.map((_, index) => {
-    const value = Number(report?.series[index]?.totalMinor ?? 0)
-    return Math.max(4, Math.round((value / maximum) * 110))
-  })
-  const categories = (report?.categories ?? []).slice(0, 4).map((item, index) => ({
-    color: palette[index] ?? colors.chip,
-    label: item.name,
-    percent: Math.round(item.sharePercent ?? 0),
-  }))
+  const query = reportQuery(requested, deviceTimezone(), currency)
+  const heading = periodTitle(requested, today)
 
-  useEffect(() => {
-    if (reducedMotion) {
-      chartProgress.setValue(1)
-      return
-    }
-    chartProgress.setValue(0)
-    Animated.timing(chartProgress, {
-      toValue: 1,
-      duration: 520,
-      useNativeDriver: false,
-    }).start()
-  }, [chartProgress, period, reducedMotion, report])
+  const load = useCallback(
+    async (token: string) => {
+      const [report, budget] = await Promise.all([
+        apiRequest<SpendingReport>(`/reports/spending?${query}`, { token }),
+        requested.cycleKey
+          ? apiRequest<Budget>(`/budgets?month=${requested.cycleKey}&currency=${currency}`, {
+              token,
+            }).catch(() => null)
+          : Promise.resolve(null),
+      ])
+      // A changed start day moves the month window, which reloads with the new bounds.
+      if (budget) setCycleStartDay(budget.cycle.startDay)
+      return { budget, query, report, range: requested }
+    },
+    [query, requested],
+  )
+  const { data, error, loading, refresh } = useApiResource(load)
+  const loadCategories = useCallback(
+    (token: string) => apiRequest<Category[]>('/categories', { token }),
+    [],
+  )
+  const { data: catalog, refresh: refreshCategories } = useApiResource(loadCategories)
+  const stale = data !== null && data.query !== query
+  const busy = loading || stale
+  // A failed load for another period must not leave the old numbers under the new title.
+  const failedSwitch = stale && error !== null && !loading
+
+  useFocusEffect(
+    useCallback(() => {
+      if (firstFocus.current) {
+        firstFocus.current = false
+        return
+      }
+      const now = new Date()
+      // A new day moves the range, which reloads on its own; otherwise pick up edits made elsewhere.
+      if (localDate(now) !== localDate(todayRef.current)) {
+        todayRef.current = now
+        setToday(now)
+      } else void refresh()
+      void refreshCategories()
+    }, [refresh, refreshCategories]),
+  )
 
   useEffect(() => {
     const frame = requestAnimationFrame(() =>
@@ -67,300 +109,384 @@ export function StatisticsScreen() {
     return () => cancelAnimationFrame(frame)
   }, [period])
 
-  useFocusEffect(
-    useCallback(() => {
-      if (firstFocus.current) {
-        firstFocus.current = false
-        return
-      }
-      setRangeAnchor(new Date())
-    }, []),
-  )
+  const changePeriod = (next: StatisticsPeriod) => {
+    if (next === period) return
+    setPeriod(next)
+    setOffset(0)
+    setSelectedKey(null)
+  }
+  const move = (step: number) => {
+    setOffset((value) => Math.min(0, value + step))
+    setSelectedKey(null)
+  }
 
   return (
     <SafeAreaView edges={[]} style={styles.safe}>
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingTop: headerHeight(insets.top) }]}
+        contentContainerStyle={[styles.content, { paddingTop: headerHeight(insets.top) + 4 }]}
         contentInsetAdjustmentBehavior="never"
         ref={scrollRef}
         showsVerticalScrollIndicator={false}
       >
-        <View accessibilityRole="tablist" style={styles.periods}>
-          {statisticsPeriods.map((item) => (
-            <AnimatedPressable
-              accessibilityRole="tab"
-              accessibilityState={{ selected: period === item }}
-              key={item}
-              onPress={() => setPeriod(item)}
-              pressedScale={0.96}
-              style={[styles.period, period === item && styles.periodSelected]}
-            >
-              <Text style={[styles.periodText, period === item && styles.periodTextSelected]}>
-                {item}
-              </Text>
-            </AnimatedPressable>
-          ))}
-        </View>
-        <Text style={styles.summaryLabel}>{periodLabel(period)}</Text>
-        <View style={styles.summary}>
-          <Text selectable style={styles.total}>
-            {loading ? '…' : formatMoney(report?.totalMinor ?? '0', report?.currency ?? 'VND')}
-          </Text>
-          <View style={styles.delta}>
-            <Text style={styles.deltaText}>{formatDelta(report?.comparison.changePercent)}</Text>
+        <PeriodSwitcher
+          canGoForward={offset < 0}
+          caption={heading.caption}
+          onBack={() => move(-1)}
+          onForward={() => move(1)}
+          onPeriodChange={changePeriod}
+          onReset={() => move(-offset)}
+          period={period}
+          title={heading.title}
+        />
+        {data && !failedSwitch ? (
+          <View style={[styles.body, busy && styles.bodyBusy]}>
+            <ReportBody
+              budget={data.budget}
+              catalog={catalog}
+              onSelect={setSelectedKey}
+              report={data.report}
+              selectedKey={selectedKey}
+              stale={stale}
+              today={today}
+              range={data.range}
+            />
           </View>
-        </View>
-        {period === 'Hôm nay' ? (
-          <Animated.View style={[cardShadow, styles.barCard, styles.todayCard, chartEntrance]}>
-            <View style={styles.todayHeading}>
-              <Text style={styles.todayTitle}>Phân bổ hôm nay</Text>
-              <Text style={styles.todayCount}>
-                {loading ? 'Đang tải…' : `${report?.count ?? 0} khoản`}
-              </Text>
-            </View>
-            <View style={styles.todaySplit}>
-              {categories.length ? (
-                categories.map((item) => (
-                  <View
-                    key={item.label}
-                    style={[
-                      styles.todaySegment,
-                      { backgroundColor: item.color, flex: Math.max(item.percent, 1) },
-                    ]}
-                  />
-                ))
-              ) : (
-                <View style={[styles.todaySegment, styles.todaySegmentEmpty]} />
-              )}
-            </View>
-            <View style={styles.todayLegend}>
-              {categories.slice(0, 3).map((item) => (
-                <View key={item.label} style={styles.todayLegendItem}>
-                  <View style={[styles.dot, { backgroundColor: item.color }]} />
-                  <Text numberOfLines={1} style={styles.todayLegendLabel}>
-                    {item.label}
-                  </Text>
-                  <Text style={styles.legendPercent}>{item.percent}%</Text>
-                </View>
-              ))}
-              {!loading && categories.length === 0 ? (
-                <Text style={styles.emptyText}>Chưa có khoản chi hôm nay.</Text>
-              ) : null}
-            </View>
-          </Animated.View>
+        ) : error ? (
+          <ErrorCard message={error} onRetry={() => void refresh()} />
         ) : (
-          <Animated.View style={[cardShadow, styles.barCard, chartEntrance]}>
-            <View style={styles.bars}>
-              {bars.map((height, index) => (
-                <View key={days[index]} style={styles.barColumn}>
-                  <Animated.View
-                    style={[
-                      styles.bar,
-                      {
-                        height: chartProgress.interpolate({
-                          inputRange: [0, 1],
-                          outputRange: [4, height],
-                        }),
-                      },
-                      index === 4 && styles.activeBar,
-                    ]}
-                  />
-                  <Text style={styles.day}>{days[index]}</Text>
-                </View>
-              ))}
-            </View>
-          </Animated.View>
+          <LoadingSkeleton />
         )}
-        {period !== 'Hôm nay' ? (
-          <View style={[cardShadow, styles.breakdown]}>
-            <Donut categories={categories} />
-            <View style={styles.legend}>
-              {categories.map((item) => (
-                <View key={item.label} style={styles.legendRow}>
-                  <View style={[styles.dot, { backgroundColor: item.color }]} />
-                  <Text style={styles.legendLabel}>{item.label}</Text>
-                  <Text style={styles.legendPercent}>{item.percent}%</Text>
-                </View>
-              ))}
-            </View>
-          </View>
+        {data && !stale && error && !loading ? (
+          <ErrorCard message={error} onRetry={() => void refresh()} />
         ) : null}
-        <View style={styles.insight}>
-          <Text style={styles.insightLabel}>INSIGHT</Text>
-          <Text numberOfLines={2} style={styles.insightText}>
-            {error
-              ? error
-              : report?.insights[0]
-                ? period === 'Hôm nay'
-                  ? `Tổng chi hôm nay là ${formatMoney(report.insights[0].amountMinor, report.currency)}.`
-                  : `Ngày chi nhiều nhất là ${new Date(report.insights[0].date).toLocaleDateString('vi-VN')}, với ${formatMoney(report.insights[0].amountMinor, report.currency)}.`
-                : 'Chưa đủ dữ liệu để tạo insight cho kỳ này.'}
-          </Text>
-          <View style={styles.divider} />
-          <Text numberOfLines={2} style={styles.insightText}>
-            {report?.count
-              ? `Trung bình mỗi khoản là ${formatMoney(String(Math.round(Number(report.totalMinor) / report.count)), report.currency)}.`
-              : 'Ghi thêm vài khoản để Billet tìm ra thói quen của bạn.'}
-          </Text>
-        </View>
       </ScrollView>
     </SafeAreaView>
   )
 }
 
-function Donut({
-  categories,
-}: {
-  categories: { color: string; label: string; percent: number }[]
-}) {
-  const radius = 42
-  const circumference = 2 * Math.PI * radius
-  const segments = categories.map((item, index) => ({
-    ...item,
-    length: (circumference * item.percent) / 100,
-    offset:
-      (circumference *
-        categories.slice(0, index).reduce((sum, category) => sum + category.percent, 0)) /
-      100,
-  }))
+type ReportBodyProps = {
+  budget: Budget | null
+  catalog: Category[] | null
+  onSelect: (key: string) => void
+  report: SpendingReport
+  selectedKey: string | null
+  stale: boolean
+  today: Date
+  range: ReportWindow
+}
+
+function ReportBody({
+  budget,
+  catalog,
+  onSelect,
+  report,
+  selectedKey,
+  stale,
+  today,
+  range,
+}: ReportBodyProps) {
+  const heroEntrance = useEntranceAnimation(0, 8)
+  const chartEntrance = useEntranceAnimation(60, 10)
+  const restEntrance = useEntranceAnimation(120, 12)
+  const buckets = chartBuckets(range, report.series, today)
+  const reached = buckets.filter((bucket) => !bucket.isFuture)
+  const selected =
+    selectedKey && reached.some((bucket) => bucket.key === selectedKey)
+      ? selectedKey
+      : defaultBucketKey(reached)
+  const comparison = comparisonSummary(report)
+  const empty = report.count === 0
+  const bucketAverage = reached.length ? Number(report.totalMinor) / reached.length : 0
+  // Show the budget only for the cycle this report covers, so `spentMinor` matches the total.
+  const budgetMonth =
+    range.period === 'month' && budget?.cycle.startDate === localDate(range.start) ? budget : null
+  const pace = budgetMonth ? budgetPace(budgetMonth) : null
+  const elapsed = elapsedDays(range)
+
   return (
-    <Svg height={104} viewBox="0 0 104 104" width={104}>
-      <Circle cx="52" cy="52" fill="none" r={radius} stroke={colors.line} strokeWidth="20" />
-      {segments.map((item) => (
-        <Circle
-          cx="52"
-          cy="52"
-          fill="none"
-          key={item.label}
-          r={radius}
-          stroke={item.color}
-          strokeDasharray={
-            item.length >= circumference ? undefined : [item.length, circumference - item.length]
-          }
-          strokeDashoffset={-item.offset}
-          strokeWidth="20"
-          transform="rotate(-90 52 52)"
-        />
-      ))}
-    </Svg>
+    <>
+      <Animated.View
+        accessibilityLabel={`Tổng chi ${formatMoney(report.totalMinor, report.currency)}, ${report.count} khoản. ${comparison.text} ${comparison.detail}.`}
+        accessible
+        style={[styles.hero, heroEntrance]}
+      >
+        <Text style={styles.heroLabel}>Tổng chi</Text>
+        <Text adjustsFontSizeToFit numberOfLines={1} selectable style={styles.total}>
+          {formatMoney(report.totalMinor, report.currency)}
+        </Text>
+        <View style={styles.heroMeta}>
+          <View style={[styles.chip, chipTone[comparison.tone]]}>
+            <Text style={[styles.chipText, chipTextTone[comparison.tone]]}>{comparison.text}</Text>
+          </View>
+          <Text style={styles.heroDetail}>
+            {comparison.detail} · {report.count} khoản
+          </Text>
+        </View>
+      </Animated.View>
+
+      {empty ? (
+        <Animated.View style={chartEntrance}>
+          <EmptyCard canCapture={range.isCurrent} />
+        </Animated.View>
+      ) : (
+        <Animated.View style={chartEntrance}>
+          <SpendingChart
+            animationKey={`${range.period}:${range.start.toISOString()}:${stale ? 'stale' : report.totalMinor}`}
+            averageMinor={reached.length > 1 ? bucketAverage : null}
+            buckets={buckets}
+            currency={report.currency}
+            onSelect={onSelect}
+            selectedKey={selected}
+          />
+        </Animated.View>
+      )}
+
+      <Animated.View style={[styles.stack, restEntrance]}>
+        {budgetMonth && pace ? (
+          <BudgetCard
+            budget={budgetMonth}
+            daysLeft={pace.daysLeft}
+            elapsedShare={pace.elapsedShare}
+            monthLabel={budgetMonthLabel(budgetMonth.month)}
+            onSetBudget={
+              budgetMonth.today
+                ? () => router.push({ params: { section: 'budget' }, pathname: '/settings' })
+                : null
+            }
+          />
+        ) : null}
+        {!empty && report.categories.length ? (
+          <CategoryBreakdown
+            catalog={catalog}
+            categories={report.categories}
+            currency={report.currency}
+          />
+        ) : null}
+        {!empty ? (
+          <View style={styles.section}>
+            <Text accessibilityRole="header" style={styles.sectionTitle}>
+              Điểm nhấn
+            </Text>
+            <HighlightGrid items={highlights(report, range, buckets, elapsed)} />
+          </View>
+        ) : null}
+      </Animated.View>
+    </>
   )
 }
 
-function periodLabel(period: StatisticsPeriod) {
-  if (period === 'Hôm nay') return 'Đã chi hôm nay'
-  if (period === 'Tuần') return 'Tuần này'
-  if (period === 'Tháng') return 'Tháng này'
-  return 'Năm nay'
+function highlights(
+  report: SpendingReport,
+  range: ReportWindow,
+  buckets: ChartBucket[],
+  elapsed: number,
+): Highlight[] {
+  const money = (value: string) => formatMoney(value, report.currency)
+  const reached = buckets.filter((bucket) => !bucket.isFuture)
+  const topDay = report.insights.find((insight) => insight.type === 'highest_spend_day')
+  const perItem: Highlight = {
+    detail: `${report.count} khoản`,
+    icon: 'divide',
+    label: 'Trung bình mỗi khoản',
+    value: money(averageMinor(report.totalMinor, report.count)),
+  }
+  const busiestDay: Highlight | null = topDay
+    ? {
+        detail: formatInsightDay(topDay.date),
+        icon: 'award',
+        label: 'Ngày chi nhiều nhất',
+        value: money(topDay.amountMinor),
+      }
+    : null
+
+  if (range.period === 'year') {
+    const peak = peakBucket(reached)
+    return [
+      {
+        detail: `${reached.length} tháng`,
+        icon: 'calendar',
+        label: 'Trung bình mỗi tháng',
+        value: money(averageMinor(report.totalMinor, reached.length)),
+      },
+      ...(peak
+        ? [
+            {
+              detail: peak.label,
+              icon: 'trending-up' as const,
+              label: 'Tháng chi nhiều nhất',
+              value: money(String(peak.amount)),
+            },
+          ]
+        : []),
+      ...(busiestDay ? [busiestDay] : []),
+      perItem,
+    ]
+  }
+
+  const activeDays = reached.filter((bucket) => bucket.count > 0).length
+  return [
+    {
+      detail: `${elapsed} ngày`,
+      icon: 'calendar',
+      label: 'Trung bình mỗi ngày',
+      value: money(averageMinor(report.totalMinor, elapsed)),
+    },
+    ...(busiestDay ? [busiestDay] : []),
+    perItem,
+    {
+      detail: `${Math.round((activeDays / Math.max(1, elapsed)) * 100)}% số ngày`,
+      icon: 'check-circle',
+      label: 'Ngày có ghi chép',
+      value: `${activeDays}/${elapsed} ngày`,
+    },
+  ]
 }
 
-function formatDelta(value: number | null | undefined) {
-  if (value === null || value === undefined) return '—'
-  return `${value <= 0 ? '↓' : '↑'} ${Math.abs(Math.round(value))}%`
+function EmptyCard({ canCapture }: { canCapture: boolean }) {
+  return (
+    <View style={[cardShadow, styles.empty]}>
+      <View style={styles.emptyIcon}>
+        <Feather color={colors.text} name="bar-chart-2" size={22} />
+      </View>
+      <Text style={styles.emptyTitle}>Chưa có khoản chi trong kỳ này</Text>
+      <Text style={styles.emptyText}>
+        {canCapture
+          ? 'Ghi lại khoảnh khắc chi tiêu đầu tiên, Billet sẽ tự vẽ biểu đồ cho bạn.'
+          : 'Thử chọn một kỳ khác để xem lại chi tiêu.'}
+      </Text>
+      {canCapture ? (
+        <AnimatedPressable
+          accessibilityRole="button"
+          onPress={() => router.push('/capture')}
+          style={styles.emptyAction}
+        >
+          <Feather color="#3A1D0E" name="camera" size={17} />
+          <Text style={styles.emptyActionText}>Ghi khoản chi</Text>
+        </AnimatedPressable>
+      ) : null}
+    </View>
+  )
 }
+
+function ErrorCard({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <View accessibilityLiveRegion="polite" style={styles.error}>
+      <Feather color={colors.linkStrong} name="wifi-off" size={16} />
+      <Text style={styles.errorText}>{message}</Text>
+      <AnimatedPressable
+        accessibilityRole="button"
+        hitSlop={8}
+        onPress={onRetry}
+        style={styles.retry}
+      >
+        <Text style={styles.retryText}>Thử lại</Text>
+      </AnimatedPressable>
+    </View>
+  )
+}
+
+function LoadingSkeleton() {
+  return (
+    <View accessibilityLabel="Đang tải thống kê" accessible style={styles.skeleton}>
+      <View style={[styles.skeletonLine, { width: 70 }]} />
+      <View style={[styles.skeletonLine, styles.skeletonTotal]} />
+      <View style={[styles.skeletonCard, { height: 230 }]} />
+      <View style={[styles.skeletonCard, { height: 180 }]} />
+    </View>
+  )
+}
+
+const chipTone = StyleSheet.create({
+  down: { backgroundColor: colors.sage },
+  flat: { backgroundColor: colors.chip },
+  none: { backgroundColor: colors.chip },
+  up: { backgroundColor: colors.peachSoft },
+})
+
+const chipTextTone = StyleSheet.create({
+  down: { color: colors.greenText },
+  flat: { color: colors.textSecondary },
+  none: { color: colors.textSecondary },
+  up: { color: colors.linkStrong },
+})
 
 const styles = StyleSheet.create({
-  activeBar: { backgroundColor: colors.peach },
-  bar: { backgroundColor: '#EADFCF', borderRadius: 10, width: '100%' },
-  barCard: {
-    borderRadius: 24,
-    height: 188,
-    marginHorizontal: 16,
-    marginTop: 23,
-    paddingHorizontal: 18,
-    paddingTop: 20,
-  },
-  barColumn: { alignItems: 'center', flex: 1, gap: 8, height: 145, justifyContent: 'flex-end' },
-  bars: { flexDirection: 'row', gap: 8 },
-  breakdown: {
+  body: { gap: 12 },
+  bodyBusy: { opacity: 0.55 },
+  chip: { borderRadius: 11, paddingHorizontal: 9, paddingVertical: 3 },
+  chipText: { fontFamily: fonts.semibold, fontSize: 13 },
+  content: { gap: 12, paddingBottom: 124 },
+  empty: {
     alignItems: 'center',
     borderRadius: 24,
+    gap: 8,
+    marginHorizontal: 16,
+    paddingHorizontal: 24,
+    paddingVertical: 28,
+  },
+  emptyAction: {
+    alignItems: 'center',
+    backgroundColor: colors.peach,
+    borderRadius: 22,
     flexDirection: 'row',
-    gap: 18,
-    marginHorizontal: 16,
-    height: 164,
-    marginTop: 8,
-    paddingHorizontal: 22,
-    paddingVertical: 16,
-  },
-  content: { paddingBottom: 124 },
-  day: { color: colors.textSecondary, fontFamily: fonts.regular, fontSize: 11 },
-  delta: {
-    backgroundColor: colors.sage,
-    borderRadius: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  deltaText: { color: colors.greenText, fontFamily: fonts.semibold, fontSize: 13 },
-  divider: {
-    backgroundColor: '#4A4170',
-    height: StyleSheet.hairlineWidth,
-    opacity: 0.25,
-    width: '100%',
-  },
-  dot: { borderRadius: 5, height: 10, width: 10 },
-  emptyText: { color: colors.textSecondary, fontFamily: fonts.regular, fontSize: 14 },
-  insight: {
-    backgroundColor: '#E7E1F4',
-    borderRadius: 24,
-    gap: 7,
-    marginHorizontal: 16,
-    height: 114,
+    gap: 8,
+    height: 44,
     marginTop: 8,
     paddingHorizontal: 18,
-    paddingVertical: 10,
   },
-  insightLabel: { color: '#4A4170', fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 0.6 },
-  insightText: { color: colors.text, fontFamily: fonts.regular, fontSize: 15, lineHeight: 21 },
-  legend: { flex: 1, gap: 9 },
-  legendLabel: { color: colors.text, flex: 1, fontFamily: fonts.regular, fontSize: 14 },
-  legendPercent: { color: colors.text, fontFamily: fonts.semibold, fontSize: 14 },
-  legendRow: { alignItems: 'center', flexDirection: 'row', gap: 8 },
-  period: { alignItems: 'center', borderRadius: 9, flex: 1, height: 36, justifyContent: 'center' },
-  periodSelected: {
-    backgroundColor: colors.card,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
-  },
-  periodText: { color: colors.textSecondary, fontFamily: fonts.regular, fontSize: 14 },
-  periodTextSelected: { color: colors.text, fontFamily: fonts.semibold },
-  periods: {
-    backgroundColor: '#EAE3D8',
-    borderRadius: 12,
-    flexDirection: 'row',
-    height: 40,
-    marginHorizontal: 16,
-    padding: 2,
-  },
-  safe: { backgroundColor: colors.canvas, flex: 1 },
-  summary: {
+  emptyActionText: { color: '#3A1D0E', fontFamily: fonts.semibold, fontSize: 15 },
+  emptyIcon: {
     alignItems: 'center',
-    flexDirection: 'row',
-    gap: 10,
-    marginHorizontal: 20,
-    marginTop: 7,
+    backgroundColor: colors.butter,
+    borderRadius: 26,
+    height: 52,
+    justifyContent: 'center',
+    marginBottom: 4,
+    width: 52,
   },
-  summaryLabel: {
+  emptyText: {
     color: colors.textSecondary,
     fontFamily: fonts.regular,
-    fontSize: 13,
-    marginHorizontal: 20,
-    marginTop: 17,
+    fontSize: 14,
+    lineHeight: 20,
+    textAlign: 'center',
   },
-  total: { color: colors.text, fontFamily: fonts.amount, fontSize: 38, letterSpacing: -1 },
-  todayCard: { gap: 14, justifyContent: 'center', paddingTop: 20 },
-  todayCount: {
+  emptyTitle: { color: colors.text, fontFamily: fonts.semibold, fontSize: 16, textAlign: 'center' },
+  error: {
+    alignItems: 'center',
+    backgroundColor: colors.peachSoft,
+    borderRadius: 16,
+    flexDirection: 'row',
+    gap: 10,
+    marginHorizontal: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  errorText: { color: colors.linkStrong, flex: 1, fontFamily: fonts.medium, fontSize: 14 },
+  hero: { gap: 4, marginHorizontal: 20, marginTop: 6 },
+  heroDetail: {
     color: colors.textSecondary,
-    fontFamily: fonts.medium,
+    flexShrink: 1,
+    fontFamily: fonts.regular,
     fontSize: 13,
   },
-  todayHeading: { flexDirection: 'row', justifyContent: 'space-between' },
-  todayLegend: { gap: 8 },
-  todayLegendItem: { alignItems: 'center', flexDirection: 'row', gap: 8 },
-  todayLegendLabel: { color: colors.text, flex: 1, fontFamily: fonts.regular, fontSize: 14 },
-  todaySegment: { height: 10 },
-  todaySegmentEmpty: { backgroundColor: colors.line, flex: 1 },
-  todaySplit: { borderRadius: 5, flexDirection: 'row', gap: 3, overflow: 'hidden' },
-  todayTitle: { color: colors.text, fontFamily: fonts.semibold, fontSize: 15 },
+  heroLabel: { color: colors.textSecondary, fontFamily: fonts.medium, fontSize: 13 },
+  heroMeta: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  retry: { justifyContent: 'center', minHeight: 32, paddingHorizontal: 6 },
+  retryText: { color: colors.linkStrong, fontFamily: fonts.semibold, fontSize: 14 },
+  safe: { backgroundColor: colors.canvas, flex: 1 },
+  section: { gap: 10 },
+  sectionTitle: {
+    color: colors.text,
+    fontFamily: fonts.semibold,
+    fontSize: 16,
+    marginHorizontal: 20,
+    marginTop: 4,
+  },
+  skeleton: { gap: 12, marginTop: 6 },
+  skeletonCard: { backgroundColor: colors.chip, borderRadius: 24, marginHorizontal: 16 },
+  skeletonLine: { backgroundColor: colors.chip, borderRadius: 6, height: 14, marginHorizontal: 20 },
+  skeletonTotal: { height: 40, width: 200 },
+  stack: { gap: 12 },
+  total: { color: colors.text, fontFamily: fonts.amount, fontSize: 42, letterSpacing: -1.2 },
 })

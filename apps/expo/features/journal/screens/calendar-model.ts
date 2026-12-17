@@ -62,3 +62,27 @@ export function buildCalendar(
   while (cells.length < visibleCellCount) cells.push({})
   return cells
 }
+
+export type CalendarPressAction = 'none' | 'select' | 'open'
+
+/** First tap selects a past day; tapping the selected day again opens it on the timeline. */
+export function resolveCalendarPress(
+  day: CalendarDayModel,
+  selectedDate: string | null | undefined,
+): CalendarPressAction {
+  if (!day.date || day.future) return 'none'
+  return day.date === selectedDate ? 'open' : 'select'
+}
+
+/** The day the board starts on: today when it has moments, else the latest day that does. */
+export function defaultCalendarSelection(days: CalendarDayModel[], todayKey: string) {
+  const past = days.filter((day) => day.date && !day.future && day.date <= todayKey)
+  const today = past.find((day) => day.date === todayKey)
+  if (today?.count) return today
+  return past.findLast((day) => day.count) ?? today
+}
+
+/** Route params that open `date` on the timeline; `at` makes reopening the same day a new request. */
+export function timelineParams(date: string, requestedAt = Date.now()) {
+  return { at: String(requestedAt), day: date }
+}

@@ -1,4 +1,4 @@
-import { Column, Entity, JoinColumn, OneToOne } from 'typeorm'
+import { Check, Column, Entity, JoinColumn, OneToOne } from 'typeorm'
 import { BaseEntity } from '../../../shared/entities/base.entity'
 import { UserEntity } from './user.entity'
 
@@ -9,6 +9,7 @@ export enum Appearance {
 }
 
 @Entity({ name: 'user_settings' })
+@Check('CHK_user_settings_budget_cycle_start_day', '"budget_cycle_start_day" BETWEEN 1 AND 28')
 export class UserSettingsEntity extends BaseEntity {
   @Column({ type: 'bigint', unique: true })
   userId: string
@@ -46,4 +47,26 @@ export class UserSettingsEntity extends BaseEntity {
   /** Use a coarse device location (placeKey) for suggestions. Opt-in. */
   @Column({ default: false })
   suggestionLocationEnabled: boolean
+
+  /** Day of the month (1–28) on which a budget cycle starts, in the account timezone. */
+  @Column({ type: 'smallint', default: 1 })
+  budgetCycleStartDay: number
+
+  /** Send push alerts at 80% and 100% of a budget limit. */
+  @Column({ default: true })
+  budgetAlertsEnabled: boolean
+
+  /** Send weekly and per-cycle spending summaries. */
+  @Column({ default: false })
+  summaryEnabled: boolean
+
+  /** Leave amounts out of push notification text. */
+  @Column({ default: false })
+  notificationAmountsHidden: boolean
+
+  @Column({ type: 'timestamptz', nullable: true })
+  introCompletedAt: Date | null
+
+  @Column({ type: 'timestamptz', nullable: true })
+  checklistDismissedAt: Date | null
 }
