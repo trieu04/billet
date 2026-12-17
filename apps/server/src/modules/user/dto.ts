@@ -3,10 +3,13 @@ import {
   IsBoolean,
   IsEnum,
   IsIn,
+  IsInt,
   IsOptional,
   IsString,
   Matches,
+  Max,
   MaxLength,
+  Min,
   ValidateIf,
 } from 'class-validator'
 import { Appearance } from './entities/user-settings.entity'
@@ -70,6 +73,17 @@ export class UpdateSettingsDto {
   @IsOptional()
   @IsBoolean()
   suggestionLocationEnabled?: boolean
+  @ApiPropertyOptional({
+    minimum: 1,
+    maximum: 28,
+    example: 27,
+    description: 'Day of the month on which a budget cycle starts, in the account timezone.',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(28)
+  budgetCycleStartDay?: number
 }
 
 export class UpdateProfileDto {
@@ -113,6 +127,7 @@ export class UserSettingsResponseDto {
   @ApiProperty({ default: true }) suggestionsEnabled: boolean
   @ApiProperty({ default: true }) ruleLearningEnabled: boolean
   @ApiProperty({ default: false }) suggestionLocationEnabled: boolean
+  @ApiProperty({ default: 1, minimum: 1, maximum: 28 }) budgetCycleStartDay: number
 }
 export class ProfileResponseDto extends UserResponseDto {
   @ApiProperty({ type: UserSettingsResponseDto }) settings: UserSettingsResponseDto

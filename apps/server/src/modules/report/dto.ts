@@ -9,6 +9,21 @@ export class ReportQueryDto {
   @IsOptional()
   @IsIn(['day', 'month'])
   granularity: 'day' | 'month' = 'day'
+  @ApiPropertyOptional({
+    format: 'date-time',
+    description:
+      'Start of the comparison range. Send with compareTo, for example to compare budget cycles of different lengths. Defaults to the range of the same length just before from.',
+  })
+  @IsOptional()
+  @IsDateString()
+  compareFrom?: string
+  @ApiPropertyOptional({
+    format: 'date-time',
+    description: 'Exclusive end of the comparison range.',
+  })
+  @IsOptional()
+  @IsDateString()
+  compareTo?: string
 }
 
 export class ReportRangeDto {

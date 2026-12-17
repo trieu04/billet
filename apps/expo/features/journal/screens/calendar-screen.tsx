@@ -1,6 +1,6 @@
 import { Feather } from '@expo/vector-icons'
 import { LinearGradient } from 'expo-linear-gradient'
-import { type Href, router } from 'expo-router'
+import { router } from 'expo-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
@@ -27,17 +27,15 @@ import { AnimatedPressable } from '@/features/ui/motion'
 import { colors, fonts } from '@/features/ui/theme'
 import {
   buildCalendar,
-  calendarGradients as gradients,
   type CalendarDayModel as Day,
   type CalendarPhoto,
+  defaultCalendarSelection,
+  resolveCalendarPress,
+  timelineParams,
 } from './calendar-model'
 
 const heat = ['#F6CDB9', '#EFA282', '#E36A55', '#C93A3A', '#8F1D24']
 const todayKey = localDate()
-const fallbackSummaryPhotos: CalendarPhoto[] = gradients.map((gradient) => ({
-  gradient,
-  mediaAssetId: null,
-}))
 
 export function CalendarScreen() {
   const { token } = useSession()
@@ -70,9 +68,17 @@ export function CalendarScreen() {
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
   const selected =
     allDays.find((day) => day.date === selectedDate) ??
-    currentDays.find((day) => day.count) ??
-    currentDays.find((day) => day.date === todayKey)
+    defaultCalendarSelection(currentDays, todayKey)
+  const selectedKey = selected?.date ?? null
   const currency = calendars.at(-1)?.currency ?? 'VND'
+  const openTimeline = (date: string) => {
+    router.navigate({ pathname: '/', params: timelineParams(date) })
+  }
+  const pressDay = (day: Day) => {
+    const action = resolveCalendarPress(day, selectedKey)
+    if (action === 'select' && day.date) setSelectedDate(day.date)
+    else if (action === 'open' && day.date) openTimeline(day.date)
+  }
 
   useEffect(() => {
     positionedAtCurrentMonth.current = false
@@ -121,8 +127,8 @@ export function CalendarScreen() {
             calendar={calendar}
             days={daysByMonth[index] ?? []}
             key={calendar.month}
-            onSelectDate={setSelectedDate}
-            selectedDate={selectedDate}
+            onPressDay={pressDay}
+            selectedDate={selectedKey}
             token={token}
           />
         ))}
@@ -130,19 +136,35 @@ export function CalendarScreen() {
 
       {!loading && !error ? (
         <AnimatedPressable
+          accessibilityHint="Mở dòng thời gian tại ngày này"
+          accessibilityLabel={`${formatSelectedDate(selectedKey ?? undefined)}, ${
+            selected?.count ? `${selected.count} khoản` : 'chưa có khoản chi'
+          }, tổng ${formatMoney(selected?.totalMinor ?? '0', currency)}`}
           accessibilityRole="button"
-          onPress={() => router.replace('/' as Href)}
+          disabled={!selectedKey}
+          onPress={() => selectedKey && openTimeline(selectedKey)}
           style={[styles.summary, { left: (width - boardWidth) / 2, width: boardWidth }]}
         >
-          <PhotoStack photos={selected?.photos ?? fallbackSummaryPhotos} summary token={token} />
+          {selected?.photos ? (
+            <PhotoStack photos={selected.photos} summary token={token} />
+          ) : (
+            <View style={styles.summaryEmptyIcon}>
+              <Feather color={colors.textSecondary} name="calendar" size={18} />
+            </View>
+          )}
           <View style={styles.summaryCopy}>
-            <Text style={styles.summaryDate}>{formatSelectedDate(selected?.date)}</Text>
-            <Text style={styles.summaryCount}>{selected?.count ?? 0} khoản</Text>
+            <Text numberOfLines={1} style={styles.summaryDate}>
+              {formatSelectedDate(selectedKey ?? undefined)}
+            </Text>
+            <Text numberOfLines={1} style={styles.summaryCount}>
+              {selected?.count ? `${selected.count} khoản · ` : 'Chưa có khoản chi · '}
+              <Text style={styles.summaryLink}>Xem dòng thời gian</Text>
+            </Text>
           </View>
           <Text style={styles.summaryAmount}>
             {formatMoney(selected?.totalMinor ?? '0', currency)}
           </Text>
-          <Feather color={colors.textSecondary} name="chevron-right" size={18} />
+          <Feather color={colors.link} name="chevron-right" size={18} />
         </AnimatedPressable>
       ) : null}
     </SafeAreaView>
@@ -152,13 +174,13 @@ export function CalendarScreen() {
 function MonthBoard({
   calendar,
   days,
-  onSelectDate,
+  onPressDay,
   selectedDate,
   token,
 }: {
   calendar: Calendar
   days: Day[]
-  onSelectDate: (date: string) => void
+  onPressDay: (day: Day) => void
   selectedDate: string | null
   token: string | null
 }) {
@@ -178,7 +200,7 @@ function MonthBoard({
               <MomentCell
                 data={day}
                 key={day.date ?? `${calendar.month}-blank-${weekIndex}-${dayIndex}`}
-                onPress={() => day.date && onSelectDate(day.date)}
+                onPress={() => onPressDay(day)}
                 selected={day.date === selectedDate}
                 token={token}
               />
@@ -204,27 +226,42 @@ function MomentCell({
   const hasExpense = Boolean(data.photos?.length || data.count)
   const isDay = Boolean(data.day)
   const isSelectable = isDay && !data.future
+  const isToday = data.date === todayKey
   const label = data.day
-    ? `Ngày ${data.day} tháng ${data.month}, ${data.future ? 'chưa tới' : data.count ? `${data.count} khoản` : 'chưa có khoản chi'}`
+    ? `${isToday ? 'Hôm nay, ' : ''}Ngày ${data.day} tháng ${data.month}, ${data.future ? 'chưa tới' : data.count ? `${data.count} khoản` : 'chưa có khoản chi'}`
     : undefined
 
   return (
     <AnimatedPressable
+      accessibilityHint={
+        isSelectable
+          ? selected
+            ? 'Chạm lần nữa để mở dòng thời gian của ngày này'
+            : 'Chọn ngày này'
+          : undefined
+      }
       accessibilityLabel={label}
       accessibilityRole={isSelectable ? 'button' : undefined}
       accessibilityState={{ disabled: !isSelectable, selected }}
       disabled={!isSelectable}
       onPress={onPress}
       pressedScale={isSelectable ? 0.94 : 1}
-      style={[
-        styles.dayCell,
-        data.future && styles.futureDay,
-        selected && hasExpense && styles.selectedDay,
-      ]}
+      style={[styles.dayCell, data.future && styles.futureDay, selected && styles.selectedDay]}
     >
       {data.photos ? <PhotoStack photos={data.photos} token={token} /> : null}
       {isSelectable && !hasExpense ? (
-        <View style={[styles.emptyDayDot, selected && styles.selectedEmptyDayDot]} />
+        <View
+          style={[
+            styles.emptyDayDot,
+            isToday && styles.todayEmptyDayDot,
+            selected && styles.selectedEmptyDayDot,
+          ]}
+        />
+      ) : null}
+      {selected ? (
+        <View pointerEvents="none" style={styles.openBadge}>
+          <Feather color={colors.card} name="arrow-up-right" size={9} />
+        </View>
       ) : null}
       <View style={styles.dotModule}>
         {data.dots?.length ? (
@@ -325,6 +362,7 @@ function chunkWeeks(days: Day[]) {
 
 function formatSelectedDate(date?: string) {
   if (!date) return 'Tháng này'
+  if (date === todayKey) return 'Hôm nay'
   const value = new Date(`${date}T12:00:00`)
   const weekday = value.toLocaleDateString('vi-VN', { weekday: 'long' })
   return `${weekday.slice(0, 1).toUpperCase()}${weekday.slice(1)}, ${value.getDate()}/${value.getMonth() + 1}`
@@ -402,8 +440,28 @@ const styles = StyleSheet.create({
   photoStack: { alignSelf: 'center', height: 38, position: 'relative' },
   layeredPhotoStack: { width: 41 },
   safe: { backgroundColor: colors.canvas, flex: 1 },
-  selectedDay: { outlineColor: colors.link, outlineWidth: 1.5, borderRadius: 8 },
-  selectedEmptyDayDot: { outlineColor: colors.link, outlineWidth: 1.5, opacity: 1 },
+  openBadge: {
+    alignItems: 'center',
+    backgroundColor: colors.link,
+    borderColor: colors.card,
+    borderRadius: 8,
+    borderWidth: 1.5,
+    height: 16,
+    justifyContent: 'center',
+    position: 'absolute',
+    right: -4,
+    top: -4,
+    width: 16,
+    zIndex: 10,
+  },
+  selectedDay: {
+    backgroundColor: colors.chip,
+    borderRadius: 10,
+    outlineColor: colors.link,
+    outlineWidth: 1.5,
+  },
+  selectedEmptyDayDot: { backgroundColor: colors.link, opacity: 1 },
+  todayEmptyDayDot: { backgroundColor: colors.peach, opacity: 1 },
   calendarPhoto: {
     borderRadius: 9,
     height: 38,
@@ -435,6 +493,15 @@ const styles = StyleSheet.create({
   summaryCopy: { flex: 1 },
   summaryCount: { color: colors.textSecondary, fontFamily: fonts.regular, fontSize: 13 },
   summaryDate: { color: colors.text, fontFamily: fonts.semibold, fontSize: 15 },
+  summaryEmptyIcon: {
+    alignItems: 'center',
+    backgroundColor: colors.chip,
+    borderRadius: 10,
+    height: 36,
+    justifyContent: 'center',
+    width: 36,
+  },
+  summaryLink: { color: colors.link, fontFamily: fonts.medium },
   summaryPhoto: {
     borderColor: colors.card,
     borderRadius: 8,

@@ -1,8 +1,15 @@
 import { Feather } from '@expo/vector-icons'
-import { router, useFocusEffect, useIsFocused } from 'expo-router'
+import {
+  router,
+  useFocusEffect,
+  useIsFocused,
+  useLocalSearchParams,
+  useNavigation,
+} from 'expo-router'
 import {
   ActivityIndicator,
   Animated,
+  type LayoutChangeEvent,
   Pressable,
   ScrollView,
   type ScrollViewInstance,
@@ -12,7 +19,7 @@ import {
   View,
   type ViewInstance,
 } from 'react-native'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { apiRequest } from '@/features/api/client'
@@ -22,15 +29,33 @@ import { useApiResource } from '@/features/api/use-api-resource'
 import { useSession } from '@/features/auth/session'
 import { ExpenseTicket, mergeSavedCaptures, useCaptureFlow } from '@/features/expense'
 import { headerHeight } from '@/features/ui/header-metrics'
-import { AnimatedPressable, useEntranceAnimation } from '@/features/ui/motion'
+import { AnimatedPressable, useEntranceAnimation, useReducedMotion } from '@/features/ui/motion'
 import { expenseCardWidth, expensePhotoAspectRatio } from '@/features/ui/media'
 import { colors, fonts } from '@/features/ui/theme'
-import { formatJournalDay, groupExpensesByDay } from './journal-model'
+import {
+  formatJournalDay,
+  groupExpensesByDay,
+  journalDayKey,
+  journalWindowStartKey,
+  parseJournalFocusDay,
+  startOfJournalDay,
+  withFocusedDay,
+} from './journal-model'
 import { loadAllJournalPages } from './journal-pages'
+
+/** The parts of the tab navigator this screen uses; `index` is the journal tab's route. */
+type JournalTabNavigation = {
+  addListener(
+    type: 'state',
+    listener: (event: { data: { state: { index: number; routes: { name: string }[] } } }) => void,
+  ): () => void
+  setParams(params: { at?: string; day?: string }): void
+}
 
 export function JournalScreen() {
   const { token } = useSession()
   const [today] = useState(() => new Date())
+  const [recentStart] = useState(() => journalWindowStartKey(journalDayKey(today)))
   const { width: windowWidth } = useWindowDimensions()
   const insets = useSafeAreaInsets()
   const scrollRef = useRef<ScrollViewInstance>(null)
@@ -39,15 +64,32 @@ export function JournalScreen() {
   const focused = useIsFocused()
   const { captures, insertingId, insertPhoto, reconcileCaptures } = useCaptureFlow()
   const momentsEntrance = useEntranceAnimation(40, 8)
-  const load = useCallback(async (token: string) => {
-    const from = startOfLocalDay()
-    from.setDate(from.getDate() - 13)
-    return loadAllJournalPages((cursor) => {
-      const query = new URLSearchParams({ from: from.toISOString(), limit: '100' })
-      if (cursor) query.set('cursor', cursor)
-      return apiRequest<ExpenseList>(`/expenses?${query.toString()}`, { token })
-    })
-  }, [])
+  const reducedMotion = useReducedMotion()
+  const pinnedTop = headerHeight(insets.top)
+  // The calendar opens a day here with `day`; `at` tells two opens of the same day apart.
+  const params = useLocalSearchParams<{ at?: string; day?: string }>()
+  const navigation = useNavigation<JournalTabNavigation>()
+  const hasFocusParams = useRef(false)
+  useEffect(() => {
+    hasFocusParams.current = params.day !== undefined || params.at !== undefined
+  }, [params.at, params.day])
+  const focusDay = parseJournalFocusDay(params.day)
+  const focusRequest = focusDay ? `${focusDay}@${params.at ?? ''}` : null
+  // Reaching back to an older focused day stretches the window; a recent one reuses it.
+  const windowStart = focusDay && focusDay < recentStart ? focusDay : recentStart
+  const load = useCallback(
+    async (token: string) => {
+      const from = startOfJournalDay(windowStart)
+      const list = await loadAllJournalPages((cursor) => {
+        const query = new URLSearchParams({ from: from.toISOString(), limit: '100' })
+        if (cursor) query.set('cursor', cursor)
+        return apiRequest<ExpenseList>(`/expenses?${query.toString()}`, { token })
+      })
+      // Remember the first day this list covers, so an empty shelf is only claimed for days it saw.
+      return { list, windowStart }
+    },
+    [windowStart],
+  )
   const { data, error, loading, refresh } = useApiResource(load)
   const loadCategories = useCallback(
     (token: string) => apiRequest<Category[]>('/categories', { token }),
@@ -55,7 +97,7 @@ export function JournalScreen() {
   )
   const { data: categories, refresh: refreshCategories } = useApiResource(loadCategories)
   useEffect(() => {
-    if (data) reconcileCaptures(data.data)
+    if (data) reconcileCaptures(data.list.data)
   }, [data, reconcileCaptures])
   useFocusEffect(
     useCallback(() => {
@@ -67,9 +109,80 @@ export function JournalScreen() {
       void refreshCategories()
     }, [refresh, refreshCategories]),
   )
-  const journal = mergeSavedCaptures(data, captures, startOfLocalDay())
+  // A calendar open lasts until another tab is chosen: then `day` is dropped, so coming back shows
+  // the recent timeline instead of the old day and its stretched window. Opening an expense pushes
+  // over the tabs without changing the active tab, so the opened day is still there on return.
+  useEffect(
+    () =>
+      navigation.addListener('state', (event) => {
+        const { state } = event.data
+        if (!hasFocusParams.current || state.routes[state.index]?.name === 'index') return
+        hasFocusParams.current = false
+        navigation.setParams({ at: undefined, day: undefined })
+      }),
+    [navigation],
+  )
+  const journal = mergeSavedCaptures(data?.list ?? null, captures, startOfLocalDay())
   const expenses = journal.data
-  const dayGroups = groupExpensesByDay(expenses)
+  // The loaded list must reach the focused day before it may say that day is empty; until then
+  // (a new window still loading, or failing) the shelf neither appears nor gets revealed.
+  const focusCovered = focusDay !== null && data !== null && data.windowStart <= focusDay
+  const dayGroups = withFocusedDay(groupExpensesByDay(expenses), focusCovered ? focusDay : null)
+  const momentsTop = useRef(0)
+  const shelfTops = useRef(new Map<string, number>())
+  const handledFocus = useRef<string | null>(null)
+  const [highlightedDay, setHighlightedDay] = useState<string | null>(null)
+  const [highlight] = useState(() => new Animated.Value(0))
+  const scrollToDay = (day: string, animated: boolean) => {
+    const top = shelfTops.current.get(day)
+    if (top === undefined) return false
+    scrollRef.current?.scrollTo({
+      animated,
+      y: Math.max(0, momentsTop.current + top - pinnedTop - 12),
+    })
+    return true
+  }
+  const revealFocusedDay = () => {
+    if (!focusDay || !focusRequest || !focusCovered || handledFocus.current === focusRequest) return
+    if (!scrollToDay(focusDay, !reducedMotion)) return
+    handledFocus.current = focusRequest
+    setHighlightedDay(focusDay)
+    highlight.stopAnimation()
+    highlight.setValue(reducedMotion ? 1 : 0)
+    Animated.sequence([
+      Animated.timing(highlight, {
+        duration: reducedMotion ? 0 : 220,
+        toValue: 1,
+        useNativeDriver: false,
+      }),
+      Animated.delay(1100),
+      Animated.timing(highlight, {
+        duration: reducedMotion ? 0 : 700,
+        toValue: 0,
+        useNativeDriver: false,
+      }),
+    ]).start(({ finished }) => {
+      if (finished) setHighlightedDay((current) => (current === focusDay ? null : current))
+    })
+  }
+  const revealWhenReady = useEffectEvent(revealFocusedDay)
+  useEffect(() => {
+    const frame = requestAnimationFrame(revealWhenReady)
+    return () => cancelAnimationFrame(frame)
+  }, [dayGroups.length, focusCovered, focusRequest])
+  const measureShelf = (key: string) => (event: LayoutChangeEvent) => {
+    shelfTops.current.set(key, event.nativeEvent.layout.y)
+    if (key !== focusDay) return
+    // Shelves above may still settle after the scroll, so keep the opened day anchored meanwhile.
+    if (highlightedDay === key) scrollToDay(key, false)
+    else revealFocusedDay()
+  }
+  const highlightStyle = {
+    backgroundColor: highlight.interpolate({
+      inputRange: [0, 1],
+      outputRange: ['rgba(248, 217, 200, 0)', 'rgba(248, 217, 200, 0.75)'],
+    }),
+  }
   const cardWidth = expenseCardWidth(windowWidth)
   const measureInsertion = useCallback(() => {
     if (!focused || !insertingId) return
@@ -96,72 +209,95 @@ export function JournalScreen() {
         contentContainerStyle={[styles.content, { paddingTop: headerHeight(insets.top) }]}
         showsVerticalScrollIndicator={false}
       >
-        <Animated.View style={[styles.moments, momentsEntrance]}>
+        <Animated.View
+          onLayout={(event) => {
+            momentsTop.current = event.nativeEvent.layout.y
+          }}
+          style={[styles.moments, momentsEntrance]}
+        >
           {loading && expenses.length === 0 ? <ActivityIndicator color={colors.link} /> : null}
           {error ? (
             <Pressable accessibilityRole="button" onPress={() => void refresh()}>
               <Text style={styles.error}>{error} · Chạm để thử lại</Text>
             </Pressable>
           ) : null}
-          {!loading && !error && expenses.length === 0 ? (
+          {!loading && !error && dayGroups.length === 0 ? (
             <Text style={styles.empty}>
               Chưa có khoản chi hôm nay. Chụp khoảnh khắc đầu tiên nhé.
             </Text>
           ) : null}
           {dayGroups.map((group) => (
-            <View key={group.key} style={styles.dayShelf}>
+            <Animated.View
+              key={group.key}
+              onLayout={measureShelf(group.key)}
+              style={[styles.dayShelf, group.key === highlightedDay && highlightStyle]}
+            >
               <View
-                accessibilityLabel={`${formatJournalDay(group.date, today)}, ${group.expenses.length} khoản`}
+                accessibilityLabel={`${formatJournalDay(group.date, today)}, ${
+                  group.expenses.length ? `${group.expenses.length} khoản` : 'chưa có khoản chi'
+                }`}
+                accessibilityRole="header"
                 style={styles.dayHeader}
               >
                 <View>
                   <Text style={styles.dayTitle}>{formatJournalDay(group.date, today)}</Text>
-                  <Text style={styles.dayCount}>{group.expenses.length} khoảnh khắc</Text>
+                  <Text style={styles.dayCount}>
+                    {group.expenses.length
+                      ? `${group.expenses.length} khoảnh khắc`
+                      : 'Chưa có khoảnh khắc'}
+                  </Text>
                 </View>
                 <Text style={styles.dayTotal}>{formatMoney(group.totalMinor)}</Text>
               </View>
-              <ScrollView
-                contentContainerStyle={styles.shelfContent}
-                decelerationRate="fast"
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                snapToAlignment="start"
-                snapToInterval={cardWidth + 12}
-              >
-                {group.expenses.map((expense, index) => (
-                  <View
-                    key={expense.id}
-                    collapsable={false}
-                    ref={expense.id === insertingId ? photoTarget : undefined}
-                    onLayout={expense.id === insertingId ? measureInsertion : undefined}
-                    style={{ width: cardWidth }}
-                  >
-                    <View style={expense.id === insertingId ? { opacity: 0 } : undefined}>
-                      <ExpenseTicket
-                        amount={formatMoney(expense.amountMinor, expense.currency)}
-                        category={categories?.find((item) => item.id === expense.categoryId)}
-                        mediaAssetId={expense.mediaAssetId ?? undefined}
-                        mediaToken={token ?? undefined}
-                        imageUri={
-                          captures.find((capture) => capture.expense.id === expense.id)?.imageUri
-                        }
-                        onPress={() =>
-                          router.push({ pathname: '/expense', params: { id: expense.id } })
-                        }
-                        overlay
-                        store={expense.caption || expense.merchant || 'Khoản chi'}
-                        variant={index % 2 ? 'peach' : 'sage'}
-                      />
+              {group.expenses.length === 0 ? (
+                <View style={[styles.emptyShelf, { width: cardWidth }]}>
+                  <Feather color={colors.textSecondary} name="sun" size={20} />
+                  <Text style={styles.emptyShelfText}>Ngày này chưa ghi khoản chi nào.</Text>
+                </View>
+              ) : (
+                <ScrollView
+                  contentContainerStyle={styles.shelfContent}
+                  decelerationRate="fast"
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  snapToAlignment="start"
+                  snapToInterval={cardWidth + 12}
+                >
+                  {group.expenses.map((expense, index) => (
+                    <View
+                      key={expense.id}
+                      collapsable={false}
+                      ref={expense.id === insertingId ? photoTarget : undefined}
+                      onLayout={expense.id === insertingId ? measureInsertion : undefined}
+                      style={{ width: cardWidth }}
+                    >
+                      <View style={expense.id === insertingId ? { opacity: 0 } : undefined}>
+                        <ExpenseTicket
+                          amount={formatMoney(expense.amountMinor, expense.currency)}
+                          category={categories?.find((item) => item.id === expense.categoryId)}
+                          mediaAssetId={expense.mediaAssetId ?? undefined}
+                          mediaToken={token ?? undefined}
+                          imageUri={
+                            captures.find((capture) => capture.expense.id === expense.id)?.imageUri
+                          }
+                          onPress={() =>
+                            router.push({ pathname: '/expense', params: { id: expense.id } })
+                          }
+                          overlay
+                          store={expense.caption || expense.merchant || 'Khoản chi'}
+                          variant={index % 2 ? 'peach' : 'sage'}
+                        />
+                      </View>
+                      {expense.id === captures[0]?.expense.id ? (
+                        <Text accessibilityLiveRegion="polite" style={styles.saved}>
+                          Đã lưu vào dòng thời gian
+                        </Text>
+                      ) : null}
                     </View>
-                    {expense.id === captures[0]?.expense.id ? (
-                      <Text accessibilityLiveRegion="polite" style={styles.saved}>
-                        Đã lưu vào dòng thời gian
-                      </Text>
-                    ) : null}
-                  </View>
-                ))}
-              </ScrollView>
-            </View>
+                  ))}
+                </ScrollView>
+              )}
+            </Animated.View>
           ))}
         </Animated.View>
       </ScrollView>
@@ -211,7 +347,14 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 4,
   },
-  dayShelf: { gap: 10 },
+  dayShelf: {
+    borderRadius: 22,
+    gap: 10,
+    marginHorizontal: -8,
+    marginVertical: -8,
+    paddingHorizontal: 8,
+    paddingVertical: 8,
+  },
   dayTitle: { color: colors.text, fontFamily: fonts.semibold, fontSize: 18 },
   dayTotal: {
     color: colors.text,
@@ -223,6 +366,23 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     fontFamily: fonts.regular,
     fontSize: 15,
+    textAlign: 'center',
+  },
+  emptyShelf: {
+    alignItems: 'center',
+    borderColor: colors.line,
+    borderRadius: 18,
+    borderStyle: 'dashed',
+    borderWidth: 1.5,
+    gap: 8,
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 28,
+  },
+  emptyShelfText: {
+    color: colors.textSecondary,
+    fontFamily: fonts.regular,
+    fontSize: 14,
     textAlign: 'center',
   },
   error: { color: '#B3433C', fontFamily: fonts.medium, fontSize: 14, textAlign: 'center' },

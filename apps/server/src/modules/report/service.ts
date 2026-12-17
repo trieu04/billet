@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common'
 import { DataSource } from 'typeorm'
 import type { ReportQueryDto } from './dto'
+const MAX_RANGE_MS = 366 * 86400000
 @Injectable()
 export class ReportService {
   constructor(private readonly db: DataSource) {}
@@ -8,12 +9,12 @@ export class ReportService {
     validateTimezone(q.timezone)
     const from = new Date(q.from),
       to = new Date(q.to)
-    if (!(from < to) || to.getTime() - from.getTime() > 366 * 86400000)
+    if (!(from < to) || to.getTime() - from.getTime() > MAX_RANGE_MS)
       throw new BadRequestException('Report range must be positive and no longer than 366 days')
-    const previousFrom = new Date(from.getTime() - (to.getTime() - from.getTime()))
+    const { previousFrom, previousTo } = comparisonRange(from, to, q.compareFrom, q.compareTo)
     const [summary, previous, categories, series, topDay] = await Promise.all([
       this.summary(userId, q.currency, from, to),
-      this.summary(userId, q.currency, previousFrom, from),
+      this.summary(userId, q.currency, previousFrom, previousTo),
       this.db.query<{ id: string; code: string; name: string; total: string; count: string }[]>(
         `SELECT c.id::text,c.code,c.name,sum(e.amount_minor)::text total,count(*)::text count FROM expenses e JOIN categories c ON c.id=e.category_id WHERE e.user_id=$1 AND e.currency=$2 AND e.deleted_at IS NULL AND e.occurred_at >= $3 AND e.occurred_at < $4 GROUP BY c.id,c.code,c.name ORDER BY sum(e.amount_minor) DESC`,
         [userId, q.currency, from, to],
@@ -36,7 +37,7 @@ export class ReportService {
       count: summary.count,
       comparison: {
         from: previousFrom.toISOString(),
-        to: from.toISOString(),
+        to: previousTo.toISOString(),
         totalMinor: previous.totalMinor,
         count: previous.count,
         changePercent:
@@ -70,6 +71,20 @@ export class ReportService {
     )
     return { totalMinor: rows[0]?.total ?? '0', count: Number(rows[0]?.count ?? 0) }
   }
+}
+function comparisonRange(from: Date, to: Date, compareFrom?: string, compareTo?: string) {
+  if (compareFrom === undefined && compareTo === undefined)
+    return {
+      previousFrom: new Date(from.getTime() - (to.getTime() - from.getTime())),
+      previousTo: from,
+    }
+  if (compareFrom === undefined || compareTo === undefined)
+    throw new BadRequestException('compareFrom and compareTo must be sent together')
+  const previousFrom = new Date(compareFrom),
+    previousTo = new Date(compareTo)
+  if (!(previousFrom < previousTo) || previousTo.getTime() - previousFrom.getTime() > MAX_RANGE_MS)
+    throw new BadRequestException('Comparison range must be positive and no longer than 366 days')
+  return { previousFrom, previousTo }
 }
 function validateTimezone(value: string) {
   try {

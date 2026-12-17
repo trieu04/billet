@@ -84,7 +84,13 @@ export type SpendingReport = {
   currency: string
   totalMinor: string
   count: number
-  comparison: { changePercent: number | null }
+  comparison: {
+    from: string
+    to: string
+    totalMinor: string
+    count: number
+    changePercent: number | null
+  }
   series: { bucket: string; totalMinor: string; count: number }[]
   categories: {
     categoryId: string
@@ -120,13 +126,41 @@ export type Profile = User & {
   settings: Settings
 }
 
+export type BudgetCycle = {
+  /** Cycle key `YYYY-MM`, named after the month holding most of its days. */
+  key: string
+  startDay: number
+  timezone: string
+  /** First local date, inclusive. */
+  startDate: string
+  /** Last local date, inclusive. */
+  endDate: string
+  from: string
+  to: string
+}
+
+export type BudgetToday = {
+  date: string
+  /** Days left in the cycle, counting today. */
+  daysLeft: number
+  spentMinor: string
+  spentBeforeTodayMinor: string
+  allowanceMinor: string | null
+  overMinor: string | null
+  state: 'within' | 'near' | 'over' | null
+}
+
 export type Budget = {
   month: string
   currency: string
   isSet: boolean
   limitMinor: string | null
+  effectiveFrom: string | null
   spentMinor: string
   remainingMinor: string | null
+  cycle: BudgetCycle
+  /** Present only for the cycle in progress. */
+  today: BudgetToday | null
 }
 
 export type ExportJob = {

@@ -234,6 +234,7 @@ export class UsersService {
       suggestionsEnabled: settings.suggestionsEnabled,
       ruleLearningEnabled: settings.ruleLearningEnabled,
       suggestionLocationEnabled: settings.suggestionLocationEnabled,
+      budgetCycleStartDay: settings.budgetCycleStartDay,
     }
   }
 
