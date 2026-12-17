@@ -139,4 +139,7 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+      # Static web rendering imports the API client, which requires a base URL; any public value works.
       - run: pnpm build
+        env:
+          EXPO_PUBLIC_BILLET_API_BASE_URL: http://localhost:6701/api/v1
