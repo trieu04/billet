@@ -1,0 +1,1389 @@
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Billet thói quen và hiểu chi tiêu mockup</title>
+<link
+  rel="stylesheet"
+  href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Nunito:wght@800&display=swap"
+/>
+<style>
+  /* Companion to technical-design/08-habit-and-insight.md. The page chrome follows the viewer's theme;
+     the phones always show the app's own light palette (apps/expo/features/ui/theme.ts). */
+  :root {
+    --page: #e9e1d4;
+    --panel: #f5f0e8;
+    --ink: #2a2522;
+    --ink-2: #6f665d;
+    --rule: #d6ccbd;
+    --accent: #8a4a2e;
+    --bezel: #2a2522;
+    --font-text: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --font-amount: 'Nunito', 'Inter', system-ui, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) {
+      --page: #1a1714;
+      --panel: #26211d;
+      --ink: #f3ede4;
+      --ink-2: #b3a899;
+      --rule: #3d362f;
+      --accent: #f4b89c;
+      --bezel: #0c0a09;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme='dark'] {
+    --page: #1a1714;
+    --panel: #26211d;
+    --ink: #f3ede4;
+    --ink-2: #b3a899;
+    --rule: #3d362f;
+    --accent: #f4b89c;
+    --bezel: #0c0a09;
+    color-scheme: dark;
+  }
+  body {
+    background: var(--page);
+    color: var(--ink);
+    font-family: var(--font-text);
+    font-size: 15px;
+    line-height: 1.55;
+  }
+  .wrap {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding-block: 40px 72px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    display: flex;
+    flex-direction: column;
+    gap: 40px;
+  }
+  header.brief {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    max-width: 70ch;
+  }
+  .eyebrow {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  h1 {
+    font-family: var(--font-amount);
+    font-size: clamp(28px, 5vw, 40px);
+    line-height: 1.1;
+    margin: 0;
+    text-wrap: balance;
+  }
+  h2 {
+    font-size: 20px;
+    margin: 0;
+  }
+  p {
+    margin: 0;
+  }
+  .brief p {
+    color: var(--ink-2);
+  }
+  section.group {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    border-top: 1px solid var(--rule);
+    padding-top: 28px;
+  }
+  section.group > p {
+    color: var(--ink-2);
+    max-width: 70ch;
+  }
+  .screens {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    gap: 44px 32px;
+  }
+  figure {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+  }
+  figcaption {
+    width: 100%;
+    max-width: 320px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  figcaption .who {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  figcaption p {
+    font-size: 13.5px;
+    color: var(--ink-2);
+  }
+
+  /* ---------- Phone: fixed app palette ---------- */
+  .phone {
+    --canvas: #f5f0e8;
+    --card: #fffdf9;
+    --text: #2a2522;
+    --text-2: #6f665d;
+    --peach: #f4b89c;
+    --peach-soft: #f8d9c8;
+    --sage: #cfe0c8;
+    --lavender: #dad3ee;
+    --butter: #f3e6b8;
+    --chip: #f3eee6;
+    --line: #e6dfd4;
+    --link: #8a4a2e;
+    --link-strong: #5c2d16;
+    --green: #2f4a2a;
+    --dark: #1f1b18;
+    width: 290px;
+    max-width: 100%;
+    height: 610px;
+    flex: none;
+    background: var(--canvas);
+    color: var(--text);
+    border-radius: 38px;
+    border: 7px solid var(--bezel);
+    overflow: hidden;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    font-size: 13px;
+    line-height: 1.35;
+    box-shadow: 0 18px 40px rgba(40, 25, 10, 0.18);
+  }
+  .phone * {
+    box-sizing: border-box;
+  }
+  .amt {
+    font-family: var(--font-amount);
+    font-variant-numeric: tabular-nums;
+  }
+  .muted {
+    color: var(--text-2);
+  }
+  .small {
+    font-size: 11px;
+  }
+  .nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 30px 14px 8px;
+    font-size: 14px;
+    flex: none;
+  }
+  .nav .big {
+    font-family: var(--font-amount);
+    font-size: 24px;
+  }
+  .nav .title {
+    font-weight: 600;
+  }
+  .nav .link {
+    color: var(--link);
+    font-weight: 500;
+  }
+  .icons {
+    display: flex;
+    gap: 8px;
+  }
+  .ico {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: var(--card);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+  }
+  .body {
+    flex: 1;
+    min-height: 0;
+    padding: 4px 12px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow: hidden;
+  }
+  .card {
+    background: var(--card);
+    border-radius: 18px;
+    flex: none;
+    overflow: hidden;
+  }
+  .pad {
+    padding: 12px 14px;
+  }
+  .rowi {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 14px;
+    min-height: 44px;
+  }
+  .rowi + .rowi {
+    border-top: 1px solid var(--line);
+  }
+  .rowi .l {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .rowi .v {
+    font-weight: 500;
+    text-align: right;
+    white-space: nowrap;
+  }
+  .chev {
+    color: var(--text-2);
+    margin-left: 4px;
+  }
+  .sect {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-2);
+    padding: 4px 4px 0;
+  }
+  .btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 46px;
+    border-radius: 16px;
+    font-weight: 600;
+    font-size: 14px;
+    flex: none;
+  }
+  .btn.primary {
+    background: var(--peach);
+    color: #2a1206;
+  }
+  .btn.dark {
+    background: var(--dark);
+    color: #fff;
+  }
+  .btn.ghost {
+    color: var(--link);
+  }
+  .btn.disabled {
+    background: var(--chip);
+    color: #a39a8f;
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .chip {
+    background: var(--chip);
+    border-radius: 999px;
+    padding: 6px 11px;
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .chip.on {
+    background: var(--dark);
+    color: #fff;
+  }
+  .track {
+    height: 6px;
+    border-radius: 3px;
+    background: var(--line);
+    overflow: hidden;
+    position: relative;
+  }
+  .track i {
+    position: absolute;
+    inset: 0 auto 0 0;
+    border-radius: 3px;
+  }
+  .tab {
+    flex: none;
+    margin: 0 14px 12px;
+    background: rgba(255, 253, 249, 0.92);
+    border-radius: 24px;
+    display: flex;
+    justify-content: space-around;
+    padding: 8px 6px;
+    font-size: 10.5px;
+    color: #5a524a;
+    box-shadow: 0 4px 14px rgba(40, 25, 10, 0.1);
+  }
+  .tab span {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 4px 12px;
+    border-radius: 16px;
+  }
+  .tab span.on {
+    background: var(--peach-soft);
+    color: var(--link-strong);
+    font-weight: 600;
+  }
+  .photo {
+    border-radius: 20px;
+    height: 220px;
+    flex: none;
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(140deg, #e7b796, #c88b6c 55%, #7d5440);
+  }
+  .photo.b {
+    background: linear-gradient(140deg, #cfe0c8, #9cb894 60%, #5f7a58);
+  }
+  .photo .ov {
+    position: absolute;
+    inset: auto 0 0 0;
+    padding: 36px 12px 12px;
+    background: linear-gradient(transparent, rgba(31, 27, 24, 0.92));
+    color: #fff;
+    display: flex;
+    justify-content: space-between;
+    align-items: end;
+    gap: 8px;
+  }
+  .photo .ov .t {
+    font-weight: 600;
+  }
+  .photo .ov .a {
+    font-size: 20px;
+  }
+  .progress-seg {
+    display: flex;
+    gap: 5px;
+    flex: 1;
+  }
+  .progress-seg i {
+    height: 4px;
+    border-radius: 2px;
+    background: var(--line);
+    flex: 1;
+  }
+  .progress-seg i.on {
+    background: var(--text);
+  }
+  .hero {
+    font-family: var(--font-amount);
+    font-size: 26px;
+    line-height: 1.12;
+  }
+  .radio {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 13px 14px;
+    background: var(--card);
+    border-radius: 14px;
+    border: 1.5px solid transparent;
+    font-weight: 500;
+  }
+  .radio::after {
+    content: '';
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 1.5px solid #b9ad9c;
+  }
+  .radio.on {
+    border-color: var(--link);
+  }
+  .radio.on::after {
+    border: 5px solid var(--link);
+  }
+  .note {
+    font-size: 11px;
+    color: var(--text-2);
+    text-align: center;
+  }
+  .spacer {
+    flex: 1;
+  }
+  .toggle {
+    width: 36px;
+    height: 22px;
+    border-radius: 11px;
+    background: #d6ccbd;
+    position: relative;
+    flex: none;
+  }
+  .toggle::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #fff;
+  }
+  .toggle.on {
+    background: #6f9a63;
+  }
+  .toggle.on::after {
+    left: 17px;
+  }
+  .notif {
+    background: rgba(255, 253, 249, 0.88);
+    border-radius: 18px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+  }
+  .notif .h {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--text-2);
+  }
+  .notif .h b {
+    color: var(--text);
+  }
+  .notif-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1px;
+    background: rgba(0, 0, 0, 0.08);
+    border-radius: 14px;
+    overflow: hidden;
+  }
+  .notif-actions span {
+    background: rgba(255, 253, 249, 0.92);
+    padding: 10px;
+    text-align: center;
+    font-weight: 600;
+    color: var(--link);
+  }
+  .lock {
+    background: linear-gradient(170deg, #6c5a4b, #2c2420 70%);
+    color: #fff;
+  }
+  .sheet {
+    position: absolute;
+    inset: auto 0 0 0;
+    background: var(--canvas);
+    border-radius: 24px 24px 0 0;
+    padding: 8px 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    box-shadow: 0 -10px 30px rgba(40, 25, 10, 0.2);
+  }
+  .grab {
+    width: 36px;
+    height: 4px;
+    border-radius: 2px;
+    background: #cfc5b7;
+    margin: 0 auto 2px;
+  }
+  .dim {
+    position: absolute;
+    inset: 0;
+    background: rgba(31, 27, 24, 0.35);
+  }
+  .bars {
+    display: flex;
+    align-items: end;
+    gap: 8px;
+    height: 110px;
+    position: relative;
+    padding-top: 6px;
+  }
+  .bars .b {
+    flex: 1;
+    border-radius: 6px 6px 3px 3px;
+    background: #e6dfd4;
+    position: relative;
+  }
+  .bars .b.past {
+    background: #c9b7a5;
+  }
+  .bars .b.over {
+    background: var(--peach);
+    outline: 2px solid var(--link);
+  }
+  .bars .b.future {
+    background: transparent;
+    border: 1.5px dashed #d6ccbd;
+  }
+  .bars .line {
+    position: absolute;
+    left: 0;
+    right: 0;
+    border-top: 1.5px dashed var(--link);
+  }
+  .bars .line span {
+    position: absolute;
+    right: 0;
+    top: -16px;
+    font-size: 10px;
+    color: var(--link);
+    font-weight: 600;
+  }
+  .days {
+    display: flex;
+    gap: 8px;
+    font-size: 10px;
+    color: var(--text-2);
+  }
+  .days span {
+    flex: 1;
+    text-align: center;
+  }
+  .days span.today {
+    color: var(--text);
+    font-weight: 700;
+  }
+  .ring {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    flex: none;
+    background: conic-gradient(var(--c, #9ccfb8) calc(var(--p) * 1%), #ece5da 0);
+    display: grid;
+    place-items: center;
+  }
+  .ring::after {
+    content: '';
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--card);
+  }
+  .map {
+    flex: 1;
+    min-height: 0;
+    position: relative;
+    background:
+      linear-gradient(90deg, transparent 47%, #fff 47% 53%, transparent 53%) 0 0 / 70px 70px,
+      linear-gradient(0deg, transparent 47%, #fff 47% 53%, transparent 53%) 0 0 / 90px 90px,
+      #e4ecd8;
+  }
+  .pin {
+    position: absolute;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 3px solid #fff;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.25);
+    background: linear-gradient(140deg, #e7b796, #7d5440);
+  }
+  .pin.cluster {
+    width: auto;
+    height: auto;
+    border-radius: 14px;
+    padding: 5px 9px;
+    background: var(--dark);
+    color: #fff;
+    font-weight: 600;
+    font-size: 11px;
+  }
+  .skel {
+    background: linear-gradient(90deg, #ece5da, #f5efe6, #ece5da);
+    border-radius: 10px;
+  }
+  .dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex: none;
+  }
+  .search {
+    background: var(--card);
+    border-radius: 14px;
+    padding: 10px 12px;
+    color: var(--text-2);
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .warn {
+    background: #fff4ea;
+    border-radius: 12px;
+    padding: 8px 10px;
+    font-size: 11.5px;
+    color: var(--link-strong);
+  }
+</style>
+
+<div class="wrap">
+  <header class="brief">
+    <span class="eyebrow">Technical Design 08 · mockup</span>
+    <h1>Thói quen và hiểu chi tiêu</h1>
+    <p>
+      Các màn chính của thiết kế 08, theo thứ tự người dùng gặp: bắt đầu với Billet, nhịp chi mỗi
+      ngày, ngân sách theo chu kỳ và danh mục, thông báo, tìm lại khoản chi, ẩn số tiền, rồi hai
+      tính năng P2 là bản đồ và nhập dữ liệu. Số liệu là ví dụ minh họa. Mockup chỉ chốt bố cục, nội
+      dung và trạng thái; màu sắc và khoảng cách theo theme hiện có của app.
+    </p>
+  </header>
+
+  <!-- ============ F5 ============ -->
+  <section class="group">
+    <h2>F5 · Bắt đầu với Billet</h2>
+    <p>
+      Tối đa 4 màn giới thiệu, có “Bỏ qua” ở mọi màn. Câu trả lời ở màn cuối chỉ đổi lời màn kết
+      thúc và không rời thiết bị. Mỗi quyền đều có màn giải thích trước khi hiện hộp thoại của hệ
+      thống.
+    </p>
+    <div class="screens">
+      <figure>
+        <div class="phone">
+          <div class="nav">
+            <div class="progress-seg"><i class="on"></i><i></i><i></i><i></i></div>
+            <span class="link" style="margin-left: 12px">Bỏ qua</span>
+          </div>
+          <div class="body">
+            <div class="photo" style="height: 300px; margin-top: 6px">
+              <div class="ov">
+                <div>
+                  <div class="t">Bánh mì Hội An</div>
+                  <div class="small" style="opacity: 0.8">Ăn uống · vừa xong</div>
+                </div>
+                <div class="amt a">35.000đ</div>
+              </div>
+            </div>
+            <div class="hero">Chụp là xong</div>
+            <p class="muted">
+              Một tấm ảnh, một con số. Caption, danh mục, địa điểm thêm sau cũng được.
+            </p>
+            <div class="spacer"></div>
+            <div class="btn dark">Tiếp</div>
+          </div>
+        </div>
+        <figcaption>
+          <span class="who">Giới thiệu · 1/4</span>
+          <p>
+            Demo chạy lặp: ảnh → nhập tiền → “Đã lưu”. Ảnh là hình minh họa, không phải dữ liệu
+            trong nhật ký thật.
+          </p>
+        </figcaption>
+      </figure>
+
+      <figure>
+        <div class="phone">
+          <div class="nav">
+            <span class="link">‹</span>
+            <div class="progress-seg" style="margin-left: 10px">
+              <i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i>
+            </div>
+            <span class="link" style="margin-left: 12px">Bỏ qua</span>
+          </div>
+          <div class="body">
+            <div class="hero" style="margin-top: 8px">Trước giờ bạn ghi chi tiêu thế nào?</div>
+            <div class="radio">Chưa từng ghi</div>
+            <div class="radio on">Từng ghi rồi bỏ</div>
+            <div class="radio">Dùng app khác</div>
+            <div class="radio">Sổ tay hoặc Excel</div>
+            <div class="spacer"></div>
+            <p class="note">Câu trả lời chỉ dùng trên máy này để chọn lời hướng dẫn.</p>
+            <div class="btn dark">Tiếp</div>
+          </div>
+        </div>
+        <figcaption>
+          <span class="who">Giới thiệu · 4/4</span>
+          <p>
+            Nút Tiếp bị khóa cho tới khi chọn một dòng. “Dùng app khác” thêm mục “Mang dữ liệu cũ
+            vào” vào checklist khi có F9.
+          </p>
+        </figcaption>
+      </figure>
+
+      <figure>
+        <div class="phone">
+          <div class="nav"><span></span></div>
+          <div class="body">
+            <div class="hero" style="margin-top: 40px">Lần này chỉ cần một tấm ảnh</div>
+            <p class="muted">
+              Không phải nhớ cuối ngày. Thấy gì đáng nhớ thì chụp, Billet giữ lại số tiền và câu
+              chuyện.
+            </p>
+            <div
+              class="card pad"
+              style="display: flex; gap: 10px; align-items: center; margin-top: 8px"
+            >
+              <span class="ico" style="background: var(--sage)">✓</span>
+              <span>Từ chối camera vẫn nhập tay được</span>
+            </div>
+            <div class="spacer"></div>
+            <div class="btn primary">Chụp khoảnh khắc đầu tiên</div>
+            <div class="btn ghost">Nhập tay</div>
+          </div>
+        </div>
+        <figcaption>
+          <span class="who">Màn kết thúc</span>
+          <p>
+            Lời văn đổi theo câu trả lời trước đó. Nút chính mở camera; nút phụ mở luồng nhập tay.
+          </p>
+        </figcaption>
+      </figure>
+
+      <figure>
+        <div class="phone">
+          <div class="nav"><span class="link">‹</span><span></span></div>
+          <div class="body">
+            <div
+              class="map"
+              style="
+                flex: none;
+                height: 230px;
+                border-radius: 20px;
+                display: grid;
+                place-items: center;
+              "
+            >
+              <div
+                class="card pad"
+                style="display: flex; gap: 8px; align-items: center; transform: translateY(-30px)"
+              >
+                <span class="dot" style="background: #f2cb70"></span>
+                <div>
+                  <b>Cà phê Mộc</b>
+                  <div class="small muted">45.000đ · Ăn uống</div>
+                </div>
+              </div>
+            </div>
+            <div class="hero">Nhớ khoản chi bằng nơi bạn đứng</div>
+            <p class="muted">
+              Billet lưu toạ độ cùng khoản chi khi bạn chọn gắn vị trí. Tên chỗ do điện thoại tra
+              cứu. Tắt được trong Cài đặt.
+            </p>
+            <div class="spacer"></div>
+            <div class="btn dark">Cho phép vị trí</div>
+            <div class="btn ghost">Để sau</div>
+          </div>
+        </div>
+        <figcaption>
+          <span class="who">PermissionPrimer · vị trí</span>
+          <p>
+            Hiện lần đầu người dùng chạm “Dùng vị trí hiện tại”. Camera và thông báo dùng cùng
+            component với nội dung riêng.
+          </p>
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ============ F2 ============ -->
+  <section class="group">
+    <h2>F2 · Nhịp hôm nay trên nhật ký</h2>
+    <p>
+      Nhật ký vẫn là màn ảnh. Dải nhịp gọn nằm dưới header; checklist chỉ hiện với tài khoản mới và
+      thu lại thành một dòng sau khi xong một mục.
+    </p>
+    <div class="screens">
+      <figure>
+        <div class="phone">
+          <div class="nav">
+            <span class="big">Nhật ký</span>
+            <span class="icons"><span class="ico">⌕</span><span class="ico">☺</span></span>
+          </div>
+          <div class="body">
+            <div class="card pad">
+              <div style="display: flex; justify-content: space-between; align-items: baseline">
+                <b>Bắt đầu với Billet</b><span class="muted small">1/3</span>
+              </div>
+              <div class="track" style="margin: 8px 0 4px">
+                <i style="width: 33%; background: var(--link)"></i>
+              </div>
+              <div class="rowi" style="padding-inline: 0">
+                <span>✓ Lưu khoảnh khắc đầu tiên</span>
+              </div>
+              <div class="rowi" style="padding-inline: 0">
+                <span>Đặt ngân sách tháng</span><span class="chev">›</span>
+              </div>
+              <div class="rowi" style="padding-inline: 0">
+                <span>Bật nhắc ghi chép</span><span class="chev">›</span>
+              </div>
+              <div class="note" style="padding-top: 4px">Ẩn</div>
+            </div>
+            <div class="small muted" style="padding: 0 4px">Hôm nay · 1 khoảnh khắc</div>
+            <div class="photo b" style="height: 170px">
+              <div class="ov">
+                <div class="t">Bún chả trưa</div>
+                <div class="amt a">55.000đ</div>
+              </div>
+            </div>
+          </div>
+          <div class="tab">
+            <span>Lịch</span><span class="on">Nhật ký</span><span>Thống kê</span>
+          </div>
+        </div>
+        <figcaption>
+          <span class="who">Tài khoản mới · checklist</span>
+          <p>
+            Trạng thái các mục suy ra từ dữ liệu thật (số khoản, ngân sách, nhắc). “Ẩn” lưu trên
+            server nên đồng bộ giữa các thiết bị.
+          </p>
+        </figcaption>
+      </figure>
+
+      <figure>
+        <div class="phone">
+          <div class="nav">
+            <span class="big">Nhật ký</span>
+            <span class="icons"><span class="ico">⌕</span><span class="ico">☺</span></span>
+          </div>
+          <div class="body">
+            <div class="card pad" style="display: flex; gap: 12px; align-items: center">
+              <div class="ring" style="--p: 71; --c: #f2cb70"></div>
+              <div style="flex: 1; min-width: 0">
+                <div>Hôm nay <b class="amt" style="font-size: 16px">85.000đ</b></div>
+                <div class="small muted">Mức 120.000đ/ngày · còn 12 ngày</div>
+              </div>
+              <span class="chev">›</span>
+            </div>
+            <div class="card pad small muted" style="display: flex; justify-content: space-between">
+              <span>Bắt đầu với Billet · 2/3 · Còn: Bật nhắc</span><span class="chev">›</span>
+            </div>
+            <div class="small muted" style="padding: 0 4px">Hôm nay · 2 khoảnh khắc · 85.000đ</div>
+            <div class="photo" style="height: 230px">
+              <div class="ov">
+                <div>
+                  <div class="t">Cà phê với Lan</div>
+                  <div class="small" style="opacity: 0.8">Ăn uống · 15:20</div>
+                </div>
+                <div class="amt a">30.000đ</div>
+              </div>
+            </div>
+          </div>
+          <div class="tab">
+            <span>Lịch</span><span class="on">Nhật ký</span><span>Thống kê</span>
+          </div>
+        </div>
+        <figcaption>
+          <span class="who">Đã đặt ngân sách · trong mức</span>
+          <p>
+            Mức/ngày cố định trong ngày. Lưu thêm khoản chỉ làm “Hôm nay” tăng lên. Chạm dải mở
+            Thống kê ở kỳ hiện tại.
+          </p>
+        </figcaption>
+      </figure>
+
+      <figure>
+        <div class="phone">
+          <div class="nav">
+            <span class="big">Nhật ký</span>
+            <span class="icons"><span class="ico">⌕</span><span class="ico">☺</span></span>
+          </div>
+          <div class="body">
+            <div
+              class="card pad"
+              style="display: flex; gap: 12px; align-items: center; background: #fff1e8"
+            >
+              <div class="ring" style="--p: 100; --c: #e9967a"></div>
+              <div style="flex: 1; min-width: 0">
+                <div>Hôm nay <b class="amt" style="font-size: 16px">135.000đ</b></div>
+                <div class="small" style="color: var(--link-strong); font-weight: 600">
+                  ▲ Vượt 15.000đ so với mức 120.000đ
+                </div>
+              </div>
+            </div>
+            <div class="card pad" style="display: flex; gap: 12px; align-items: center">
+              <div class="ring" style="--p: 100; --c: #b3433c"></div>
+              <div>
+                <b>Đã vượt ngân sách tháng 12</b>
+                <div class="small muted">Vượt 240.000đ · vẫn ghi tiếp bình thường</div>
+              </div>
+            </div>
+            <div class="skel" style="height: 14px; width: 55%; margin: 4px"></div>
+            <div class="skel" style="height: 220px; border-radius: 20px"></div>
+          </div>
+          <div class="tab">
+            <span>Lịch</span><span class="on">Nhật ký</span><span>Thống kê</span>
+          </div>
+        </div>
+        <figcaption>
+          <span class="who">Vượt mức · vượt kỳ · skeleton</span>
+          <p>
+            Trạng thái luôn có chữ và ký hiệu, không chỉ màu. Vượt cả kỳ thì không hiện “0đ/ngày”.
+            Phía dưới là skeleton đúng bố cục khi đang tải.
+          </p>
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ============ F1 F3 ============ -->
+  <section class="group">
+    <h2>F1 · F3 · Ngân sách theo chu kỳ và danh mục</h2>
+    <p>
+      Hạn mức là thiết lập lặp lại từ kỳ hiện tại. Thống kê ở chế độ Tháng theo chu kỳ; tab Lịch vẫn
+      theo tháng dương lịch.
+    </p>
+    <div class="screens">
+      <figure>
+        <div class="phone">
+          <div class="nav">
+            <span class="link">‹ Cài đặt</span><span class="title">Ngân sách</span
+            ><span style="width: 48px"></span>
+          </div>
+          <div class="body">
+            <div class="sect">Chu kỳ</div>
+            <div class="card">
+              <div class="rowi">
+                <span>Tháng bắt đầu từ ngày</span
+                ><span class="v">27<span class="chev">›</span></span>
+              </div>
+              <div class="rowi small muted">Tháng 12: 27/11 – 26/12</div>
+            </div>
+            <div class="sect">Hạn mức tổng</div>
+            <div class="card">
+              <div class="rowi">
+                <span class="l"
+                  ><span>Mỗi tháng</span><span class="small muted">Áp dụng từ tháng 12</span></span
+                >
+                <span class="v amt" style="font-size: 15px"
+                  >5.000.000đ<span class="chev">›</span></span
+                >
+              </div>
+            </div>
+            <div class="sect">Theo danh mục</div>
+            <div class="card">
+              <div class="rowi">
+                <span class="l" style="flex: 1">
+                  <span
+                    ><span class="dot" style="display: inline-block; background: #f2cb70"></span> Ăn
+                    uống</span
+                  >
+                  <span class="track" style="margin-top: 4px"
+                    ><i style="width: 68%; background: #f2cb70"></i
+                  ></span>
+                </span>
+                <span class="v small">2,04tr / 3tr</span>
+              </div>
+              <div class="rowi">
+                <span class="l" style="flex: 1">
+                  <span
+                    ><span class="dot" style="display: inline-block; background: #b9afe3"></span>
+                    Mua sắm</span
+                  >
+                  <span class="track" style="margin-top: 4px"
+                    ><i style="width: 100%; background: #e99aa6"></i
+                  ></span>
+                </span>
+                <span class="v small" style="color: var(--link-strong)">Vượt 40k</span>
+              </div>
+              <div class="rowi" style="color: var(--link)">+ Đặt hạn mức cho danh mục</div>
+            </div>
+            <div class="warn">Tổng hạn mức danh mục (5,2tr) lớn hơn ngân sách tháng (5tr).</div>
+            <div class="card">
+              <div class="rowi">
+                <span>Cảnh báo khi đạt 80% và 100%</span><span class="toggle on"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <figcaption>
+          <span class="who">Cài đặt › Ngân sách</span>
+          <p>
+            Ngày bắt đầu từ 1 đến 28. Có câu xem trước biên kỳ. Tổng danh mục vượt hạn mức tổng chỉ
+            cảnh báo, không chặn.
+          </p>
+        </figcaption>
+      </figure>
+
+      <figure>
+        <div class="phone">
+          <div class="nav">
+            <span class="big">Thống kê</span>
+            <span class="icons"><span class="ico">◉</span><span class="ico">☺</span></span>
+          </div>
+          <div class="body">
+            <div class="chips">
+              <span class="chip on">Tuần</span><span class="chip">Tháng</span
+              ><span class="chip">Năm</span>
+            </div>
+            <div class="card pad">
+              <div class="small muted">Tuần này · 15 – 21/12</div>
+              <div class="amt" style="font-size: 24px">410.000đ</div>
+              <div class="bars" style="margin-top: 10px">
+                <div class="line" style="bottom: 52%"><span>Mức/ngày 120k</span></div>
+                <div class="b past" style="height: 46%"></div>
+                <div class="b past" style="height: 38%"></div>
+                <div class="b over" style="height: 66%"></div>
+                <div class="b" style="height: 20%; background: #f2cb70"></div>
+                <div class="b future" style="height: 52%"></div>
+                <div class="b future" style="height: 52%"></div>
+                <div class="b future" style="height: 52%"></div>
+              </div>
+              <div class="days">
+                <span>T2</span><span>T3</span><span>T4</span><span class="today">Nay</span
+                ><span>T6</span><span>T7</span><span>CN</span>
+              </div>
+              <div class="small" style="margin-top: 8px; color: var(--link-strong)">
+                T4 vượt mức: 160.000đ
+              </div>
+            </div>
+            <div class="card pad">
+              <div style="display: flex; justify-content: space-between">
+                <b>Ngân sách tháng 12</b><span>71%</span>
+              </div>
+              <div class="small muted">27/11 – 26/12</div>
+              <div class="track" style="margin: 8px 0">
+                <i style="width: 71%; background: #f2cb70"></i>
+              </div>
+              <div class="small">Còn 1.440.000đ · hôm nay nên chi tối đa 120.000đ</div>
+            </div>
+          </div>
+          <div class="tab">
+            <span>Lịch</span><span>Nhật ký</span><span class="on">Thống kê</span>
+          </div>
+        </div>
+        <figcaption>
+          <span class="who">Thống kê · Tuần</span>
+          <p>
+            Đường “Mức/ngày” chỉ hiện khi tuần đang xem nằm trong kỳ hiện tại. Cột vượt mức có viền
+            và nhãn số tiền. Nút ◉ bật/tắt ẩn số tiền.
+          </p>
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ============ F4 ============ -->
+  <section class="group">
+    <h2>F4 · Thông báo</h2>
+    <p>
+      Nhắc ghi chép có nút “Chụp ngay”. Mỗi ngưỡng cảnh báo gửi tối đa một lần mỗi kỳ. Tóm tắt là
+      opt-in và không gửi khi kỳ không có khoản chi.
+    </p>
+    <div class="screens">
+      <figure>
+        <div class="phone lock">
+          <div style="text-align: center; padding-top: 52px">
+            <div style="font-size: 13px; opacity: 0.8">Thứ Hai, 15 tháng 12</div>
+            <div class="amt" style="font-size: 58px; line-height: 1.1">21:00</div>
+          </div>
+          <div class="body" style="gap: 8px; padding-top: 26px">
+            <div class="notif">
+              <div class="h"><b>Billet</b><span>bây giờ</span></div>
+              <b>Ghi lại hôm nay</b>
+              <span>Có khoảnh khắc nào bạn muốn lưu không?</span>
+            </div>
+            <div class="notif-actions"><span>Chụp ngay</span><span>Để sau</span></div>
+            <div class="notif" style="margin-top: 8px">
+              <div class="h"><b>Billet</b><span>14:32</span></div>
+              <b>Đã dùng 80% ngân sách tháng 12</b>
+              <span>Còn 1.000.000đ cho 9 ngày</span>
+            </div>
+            <div class="notif">
+              <div class="h"><b>Billet</b><span>09:00</span></div>
+              <b>Tuần trước: 1.240.000đ · 14 khoảnh khắc</b>
+              <span>Nhiều nhất: Ăn uống · ít hơn tuần trước 12%</span>
+            </div>
+          </div>
+        </div>
+        <figcaption>
+          <span class="who">Màn khóa · nhấn giữ thông báo nhắc</span>
+          <p>
+            Chạm cảnh báo mở Thống kê ở kỳ hiện tại; chạm tóm tắt mở đúng kỳ được tóm tắt. Nền tảng
+            không có nút hành động thì chạm thông báo mở camera.
+          </p>
+        </figcaption>
+      </figure>
+
+      <figure>
+        <div class="phone lock">
+          <div style="text-align: center; padding-top: 52px">
+            <div style="font-size: 13px; opacity: 0.8">Thứ Hai, 15 tháng 12</div>
+            <div class="amt" style="font-size: 58px; line-height: 1.1">14:32</div>
+          </div>
+          <div class="body" style="gap: 8px; padding-top: 26px">
+            <div class="notif">
+              <div class="h"><b>Billet</b><span>bây giờ</span></div>
+              <b>Bạn đã dùng 80% ngân sách tháng 12</b>
+              <span>Mở Billet để xem chi tiết</span>
+            </div>
+            <div class="notif">
+              <div class="h"><b>Billet</b><span>09:00</span></div>
+              <b>Tóm tắt tuần trước đã sẵn sàng</b>
+              <span>14 khoảnh khắc · nhiều nhất Ăn uống</span>
+            </div>
+          </div>
+        </div>
+        <figcaption>
+          <span class="who">Ẩn số tiền trên thông báo</span>
+          <p>
+            Khi bật <code>notificationAmountsHidden</code>, server soạn nội dung không có số tiền.
+            Thông báo nào cũng vẫn có ích khi chưa mở app.
+          </p>
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ============ F6 ============ -->
+  <section class="group">
+    <h2>F6 · Tìm kiếm và lọc</h2>
+    <p>
+      Tìm không phân biệt dấu. Nút kết quả đếm trực tiếp, nên người dùng biết trước khi đóng sheet.
+    </p>
+    <div class="screens">
+      <figure>
+        <div class="phone">
+          <div class="nav">
+            <span class="link">‹</span><span class="title">Tìm khoản chi</span
+            ><span style="width: 14px"></span>
+          </div>
+          <div class="body">
+            <div class="search">⌕ <span style="color: var(--text)">pho</span></div>
+            <div class="chips">
+              <span class="chip on">Tháng này</span><span class="chip">Tháng trước</span
+              ><span class="chip">30 ngày</span><span class="chip">Lọc · 2</span>
+            </div>
+            <div class="small muted" style="padding: 0 4px">3 khoản · 165.000đ</div>
+            <div class="sect">Thứ Hai, 15/12 · 60.000đ</div>
+            <div class="card">
+              <div class="rowi">
+                <span style="display: flex; gap: 10px; align-items: center">
+                  <span class="photo" style="width: 40px; height: 40px; border-radius: 10px"></span>
+                  <span class="l"
+                    ><b><mark style="background: #f3e6b8">Phở</mark> gà Hàng Điếu</b
+                    ><span class="small muted">07:40 · Ăn uống</span></span
+                  >
+                </span>
+                <span class="v amt">60.000đ</span>
+              </div>
+            </div>
+            <div class="sect">Thứ Sáu, 12/12 · 105.000đ</div>
+            <div class="card">
+              <div class="rowi">
+                <span style="display: flex; gap: 10px; align-items: center">
+                  <span
+                    class="photo b"
+                    style="width: 40px; height: 40px; border-radius: 10px"
+                  ></span>
+                  <span class="l"
+                    ><b><mark style="background: #f3e6b8">Phở</mark> cuốn</b
+                    ><span class="small muted">12:10 · Ăn uống</span></span
+                  >
+                </span>
+                <span class="v amt">55.000đ</span>
+              </div>
+              <div class="rowi">
+                <span class="l"
+                  ><b>Cơm văn phòng</b
+                  ><span class="small muted"
+                    >“hôm nay thay <mark style="background: #f3e6b8">phở</mark>”</span
+                  ></span
+                >
+                <span class="v amt">50.000đ</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <figcaption>
+          <span class="who">Kết quả tìm kiếm</span>
+          <p>
+            Tìm “pho” khớp “Phở”. Kết quả nhóm theo ngày, có tổng. Trạng thái lọc nằm trên URL nên
+            quay lại vẫn giữ nguyên.
+          </p>
+        </figcaption>
+      </figure>
+
+      <figure>
+        <div class="phone">
+          <div class="nav">
+            <span class="link">‹</span><span class="title">Tìm khoản chi</span
+            ><span style="width: 14px"></span>
+          </div>
+          <div class="body"><div class="search">⌕ Tìm caption, tên chỗ…</div></div>
+          <div class="dim"></div>
+          <div class="sheet">
+            <div class="grab"></div>
+            <div style="display: flex; justify-content: space-between">
+              <b>Lọc</b><span class="link" style="color: var(--link)">Đặt lại</span>
+            </div>
+            <div class="sect">Danh mục</div>
+            <div class="chips">
+              <span class="chip on">Ăn uống</span><span class="chip">Đi lại</span
+              ><span class="chip">Mua sắm</span><span class="chip">+5</span>
+            </div>
+            <div class="card">
+              <div class="rowi">
+                <span>Chỗ</span><span class="v muted">Tất cả<span class="chev">›</span></span>
+              </div>
+              <div class="rowi">
+                <span>Số tiền</span><span class="v">50k – 200k<span class="chev">›</span></span>
+              </div>
+            </div>
+            <div class="sect">Loại</div>
+            <div class="chips">
+              <span class="chip on">Có ảnh</span><span class="chip">Không có ảnh</span>
+            </div>
+            <div class="btn dark">Xem 12 khoản · 1,2tr</div>
+          </div>
+        </div>
+        <figcaption>
+          <span class="who">Sheet lọc</span>
+          <p>
+            Số đếm lấy từ <code>GET /expenses?…&amp;limit=0</code>, gọi lại sau 300 ms kể từ thay
+            đổi cuối. Không có kết quả thì nút xám “Không có khoản nào”.
+          </p>
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ============ F7 ============ -->
+  <section class="group">
+    <h2>F7 · Ẩn số tiền</h2>
+    <p>Lưu theo thiết bị. Chỉ đổi cách hiển thị; file xuất và dữ liệu giữ nguyên.</p>
+    <div class="screens">
+      <figure>
+        <div class="phone">
+          <div class="nav">
+            <span class="big">Nhật ký</span>
+            <span class="icons"><span class="ico">⌕</span><span class="ico">☺</span></span>
+          </div>
+          <div class="body">
+            <div class="card pad" style="display: flex; gap: 12px; align-items: center">
+              <div class="ring" style="--p: 71; --c: #f2cb70"></div>
+              <div>
+                <div>Hôm nay <b class="amt" style="font-size: 16px">•••</b></div>
+                <div class="small muted">Mức ••• /ngày · còn 12 ngày</div>
+              </div>
+            </div>
+            <div class="photo" style="height: 300px">
+              <div class="ov">
+                <div class="t">Cà phê với Lan</div>
+                <div class="amt a">•••</div>
+              </div>
+            </div>
+          </div>
+          <div class="tab">
+            <span>Lịch</span><span class="on">Nhật ký</span><span>Thống kê</span>
+          </div>
+        </div>
+        <figcaption>
+          <span class="who">Đang ẩn số tiền</span>
+          <p>
+            <code>&lt;Money&gt;</code> hiện “•••”; trình đọc màn hình đọc “Số tiền đã ẩn”. Vòng tiến
+            độ vẫn hiện vì nó không lộ con số.
+          </p>
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ============ P2 ============ -->
+  <section class="group">
+    <h2>P2 · Bản đồ khoảnh khắc và nhập dữ liệu</h2>
+    <p>Hai tính năng này cần quyết định thư viện và file mẫu trước khi làm (mục 7 của thiết kế).</p>
+    <div class="screens">
+      <figure>
+        <div class="phone">
+          <div class="nav">
+            <span class="big">Tháng 12</span>
+            <span class="icons"><span class="ico">⌕</span><span class="ico">☺</span></span>
+          </div>
+          <div class="body" style="flex: none; padding-bottom: 8px">
+            <div class="chips">
+              <span class="chip">Lịch</span><span class="chip on">Bản đồ</span>
+            </div>
+          </div>
+          <div class="map">
+            <span class="pin" style="top: 30px; left: 40px"></span>
+            <span
+              class="pin"
+              style="top: 110px; left: 190px; background: linear-gradient(140deg, #cfe0c8, #5f7a58)"
+            ></span>
+            <span class="pin cluster" style="top: 60px; left: 150px">5 · 420k</span>
+            <div class="sheet" style="position: absolute; padding-bottom: 72px">
+              <div class="grab"></div>
+              <b>Cà phê Mộc · 3 lần</b>
+              <div class="card">
+                <div class="rowi">
+                  <span class="l"><span>Thứ Hai, 15/12 · 15:20</span></span
+                  ><span class="v amt">30.000đ</span>
+                </div>
+                <div class="rowi">
+                  <span class="l"><span>Thứ Sáu, 05/12 · 08:10</span></span
+                  ><span class="v amt">45.000đ</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="tab" style="position: absolute; left: 0; right: 0; bottom: 0">
+            <span class="on">Lịch</span><span>Nhật ký</span><span>Thống kê</span>
+          </div>
+        </div>
+        <figcaption>
+          <span class="who">Lịch › Bản đồ</span>
+          <p>
+            Ghim là ảnh thu nhỏ; thu nhỏ bản đồ thì gom cụm có số khoản và tổng. Chỉ dùng toạ độ
+            người dùng đã lưu.
+          </p>
+        </figcaption>
+      </figure>
+
+      <figure>
+        <div class="phone">
+          <div class="nav">
+            <span class="link">‹</span><span class="title">Nhập từ app khác</span
+            ><span style="width: 14px"></span>
+          </div>
+          <div class="body">
+            <div class="progress-seg" style="flex: none">
+              <i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i>
+            </div>
+            <div class="hero" style="font-size: 22px">Sẽ nhập 1.248 khoản</div>
+            <p class="small muted">Bỏ qua 96: thu nhập 80 · chuyển khoản 10 · trùng 6</p>
+            <div class="sect">Ghép danh mục</div>
+            <div class="card">
+              <div class="rowi">
+                <span>Ăn uống (412)</span
+                ><span class="v">→ Ăn uống<span class="chev">›</span></span>
+              </div>
+              <div class="rowi">
+                <span>Xăng xe (96)</span><span class="v">→ Đi lại<span class="chev">›</span></span>
+              </div>
+              <div class="rowi">
+                <span>Linh tinh (31)</span
+                ><span class="v" style="color: var(--link-strong)"
+                  >→ Khác<span class="chev">›</span></span
+                >
+              </div>
+            </div>
+            <p class="note">
+              Nhập xong có thể hoàn tác trong 24 giờ. File gốc được xóa sau khi nhập.
+            </p>
+            <div class="spacer"></div>
+            <div class="btn dark">Nhập 1.248 khoản</div>
+          </div>
+        </div>
+        <figcaption>
+          <span class="who">Nhập dữ liệu · xem trước</span>
+          <p>
+            Nhập lại cùng file không tạo trùng (idempotency theo dòng). Danh mục không khớp vào
+            “Khác”; người dùng sửa được từng dòng ghép.
+          </p>
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+</div>
