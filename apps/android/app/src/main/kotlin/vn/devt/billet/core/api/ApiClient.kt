@@ -66,12 +66,12 @@ class ApiClient(
         send("PATCH", path, body, serializer<T>())
 
     suspend fun delete(path: String, body: JsonObject? = null) {
-        execute(path, true) { method("DELETE", body?.toBody()) }.close()
+        execute(path, true, { method("DELETE", body?.toBody()) }) {}
     }
 
     /** POST không quan tâm nội dung trả về (204 hoặc JSON bỏ qua). */
     suspend fun postUnit(path: String, body: JsonObject? = null, auth: Boolean = true) {
-        execute(path, auth) { method("POST", body?.toBody() ?: EMPTY_BODY) }.close()
+        execute(path, auth, { method("POST", body?.toBody() ?: EMPTY_BODY) }) {}
     }
 
     suspend fun <T> send(
@@ -80,34 +80,35 @@ class ApiClient(
         body: JsonObject?,
         serializer: KSerializer<T>,
         auth: Boolean = true,
-    ): T = withContext(Dispatchers.IO) {
+    ): T {
         val payload = body?.toBody() ?: EMPTY_BODY.takeIf { method != "GET" }
-        execute(path, auth) { method(method, payload) }.use { response ->
+        return execute(path, auth, { method(method, payload) }) { response ->
             BilletJson.decodeFromString(serializer, response.body.string())
         }
     }
 
     suspend fun upload(path: String, file: File, mimeType: String) {
-        execute(path, true) { put(file.asRequestBody(mimeType.toMediaType())) }.close()
+        execute(path, true, { put(file.asRequestBody(mimeType.toMediaType())) }) {}
     }
 
-    suspend fun download(path: String, target: File) = withContext(Dispatchers.IO) {
-        execute(path, true) { get() }.use { response ->
+    suspend fun download(path: String, target: File) {
+        execute(path, true, { get() }) { response ->
             target.outputStream().use { response.body.byteStream().copyTo(it) }
         }
     }
 
     /**
-     * Gửi request, tự đổi token và thử lại đúng một lần khi gặp 401. Response trả về luôn thành công
-     * hoặc có mã nằm trong [accept]; người gọi phải đóng nó.
+     * Gửi request, tự đổi token và thử lại đúng một lần khi gặp 401. [read] chỉ nhận response thành công
+     * hoặc có mã nằm trong [accept]; nó chạy ở luồng IO vì đọc body có thể còn phải chờ mạng.
      */
-    suspend fun execute(
+    suspend fun <T> execute(
         path: String,
         auth: Boolean,
+        build: Request.Builder.() -> Unit,
         accept: Set<Int> = emptySet(),
         http: OkHttpClient = this.http,
-        build: Request.Builder.() -> Unit,
-    ): Response {
+        read: suspend (Response) -> T,
+    ): T = withContext(Dispatchers.IO) {
         val session = tokens().takeIf { auth }
         val token = session?.accessToken()
         var response = http.newCall(request(path, token, build)).await()
@@ -119,9 +120,10 @@ class ApiClient(
                 if (response.code == 401) session.onExpired()
             }
         }
-        if (response.isSuccessful || response.code in accept) return response
-        val message = response.use { errorMessage(it.body.string()) }
-        throw ApiException(message ?: "Yêu cầu thất bại (${response.code})", response.code)
+        response.use {
+            if (it.isSuccessful || it.code in accept) return@withContext read(it)
+            throw ApiException(errorMessage(it.body.string()) ?: "Yêu cầu thất bại (${it.code})", it.code)
+        }
     }
 
     /** Nhiều request cùng gặp 401 chỉ đổi token một lần; request tới sau dùng lại kết quả. */

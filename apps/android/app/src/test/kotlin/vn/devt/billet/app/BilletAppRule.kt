@@ -1,7 +1,9 @@
 package vn.devt.billet.app
 
 import android.app.Application
+import android.content.Intent
 import android.graphics.ImageDecoder
+import android.net.Uri
 import androidx.activity.compose.setContent
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeTimeoutException
@@ -9,6 +11,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
@@ -19,6 +22,8 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.activity.ComponentActivity
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.rules.ActivityScenarioRule
@@ -144,6 +149,34 @@ class BilletAppRule(private val signedIn: Boolean = true) : TestRule {
             compose.waitForIdle()
         }
         compose.onAllNodes(isRoot()).onLast().captureRoboImage("build/outputs/screens/$name.png")
+    }
+
+    /** Danh sách lười chỉ dựng thẻ đang thấy, nên cuộn từng đoạn tới khi thẻ xuất hiện. */
+    fun scrollToCard(title: String): SemanticsNodeInteraction {
+        val card = hasContentDescription(title, substring = true) and hasClickAction()
+        explain {
+            compose.waitUntil("cuộn tới $title", TIMEOUT_MS) {
+                val found = compose.onAllNodes(card).fetchSemanticsNodes().isNotEmpty()
+                if (!found) compose.onNode(hasScrollToIndexAction()).performTouchInput { swipeUp() }
+                found
+            }
+        }
+        return compose.onAllNodes(card).onFirst()
+    }
+
+    /** Như khi chạm một thông báo có đích [route]. */
+    fun notify(route: String, flags: Int = 0) = compose.runOnUiThread {
+        container.push.open(Intent().putExtra("route", route).addFlags(flags))
+    }
+
+    /** Như khi chia sẻ một ảnh vào Billet từ app khác. */
+    fun share() = compose.runOnUiThread {
+        val uri = Uri.fromFile(File("src/main/assets/placeholders/food-bowl-1.jpg").absoluteFile)
+        val intent = Intent(Intent.ACTION_SEND).setType("image/jpeg").putExtra(Intent.EXTRA_STREAM, uri)
+        // Hộp nhận ảnh thay intent của Activity, mà ActivityScenario nhận ra Activity bằng chính intent đó.
+        val original = compose.activity.intent
+        container.inbox.receive(compose.activity, intent, recreated = false)
+        compose.activity.intent = original
     }
 
     fun tap(text: String) = awaitText(text).performClick()

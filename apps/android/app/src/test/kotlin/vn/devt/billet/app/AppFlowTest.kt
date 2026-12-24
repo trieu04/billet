@@ -1,5 +1,6 @@
 package vn.devt.billet.app
 
+import android.content.Intent
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -7,7 +8,9 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -64,6 +67,94 @@ class AppFlowTest {
         app.ui.waitUntil(10_000) {
             app.ui.onAllNodes(hasContentDescription("Phở bò tái", substring = true)).fetchSemanticsNodes().isEmpty()
         }
+    }
+
+    @Test
+    fun keepsTheSearchPositionAfterOpeningAnExpense() {
+        val sample = app.server.expenses.first { it.id == "6" }
+        repeat(80) { app.server.expenses += sample.copy(id = "${200 + it}", caption = "Khoản số $it") }
+        app.launch()
+        app.awaitCard("Phở bò tái")
+        app.awaitLabel("Tìm kiếm").performClick()
+        app.awaitLabel("Tìm khoản chi").performTextInput("khoản số")
+        app.awaitCard("Khoản số 0")
+        app.scrollToCard("Khoản số 70").performClick()
+        app.awaitText("Xoá khoản chi")
+        val seen = app.server.requests.count { it == "GET /expenses" }
+        app.awaitLabel("Quay lại").performClick()
+        app.awaitCard("Khoản số 70")
+        app.ui.waitUntil(10_000) {
+            app.ui.waitForIdle()
+            app.server.requests.count { it == "GET /expenses" } > seen
+        }
+        app.awaitCard("Khoản số 70")
+    }
+
+    @Test
+    fun showsAChangedSettingWhenReturningToTheProfile() {
+        app.launch()
+        app.awaitLabel("Tài khoản").performClick()
+        app.awaitText("Tiền tệ").performScrollTo().performClick()
+        app.awaitText("USD", substring = true).performClick()
+        app.awaitRequest("PATCH /profile/settings")
+        app.awaitText("Đã lưu thay đổi")
+        app.awaitLabel("Quay lại").performClick()
+        app.awaitText("Hồ sơ")
+        app.awaitText("USD")
+    }
+
+    @Test
+    fun savesOverAnExpenseChangedElsewhere() {
+        app.launch()
+        app.awaitCard("Phở bò tái").performClick()
+        app.awaitLabel("Sửa khoản chi").performClick()
+        app.ui.onNode(hasSetTextAction() and hasContentDescription("Số tiền")).performTextReplacement("70000")
+        val index = app.server.expenses.indexOfFirst { it.id == "1" }
+        app.server.expenses[index] = app.server.expenses[index].let { it.copy(version = it.version + 1) }
+        app.tap("Lưu thay đổi")
+        app.awaitText("Khoản chi này vừa được sửa ở nơi khác", substring = true)
+        assertEquals(65_000L, app.server.expenses[index].amountMinor)
+        app.tap("Lưu thay đổi")
+        app.awaitText("Xoá khoản chi")
+        assertEquals(70_000L, app.server.expenses[index].amountMinor)
+    }
+
+    @Test
+    @MainThreadEffects
+    fun aNotificationWaitsForAnUnsavedEdit() {
+        app.launch()
+        app.awaitCard("Phở bò tái").performClick()
+        app.awaitLabel("Sửa khoản chi").performClick()
+        app.ui.onNode(hasSetTextAction() and hasContentDescription("Số tiền")).performTextReplacement("70000")
+        app.ui.waitForIdle()
+        app.notify("/statistics?period=month")
+        app.ui.waitForIdle()
+        app.awaitText("Sửa khoản chi")
+        app.tap("Huỷ")
+        app.tap("Bỏ thay đổi")
+        app.awaitRequest("GET /reports/spending")
+    }
+
+    @Test
+    @MainThreadEffects
+    fun aNotificationLeavesAnUntouchedSharedPhoto() {
+        app.launch()
+        app.awaitCard("Phở bò tái")
+        app.share()
+        app.awaitText("Lưu chi tiêu")
+        app.notify("/statistics?period=month")
+        app.awaitRequest("GET /reports/spending")
+        app.ui.waitForIdle()
+        assertTrue(app.ui.onAllNodesWithText("Lưu chi tiêu").fetchSemanticsNodes().isEmpty())
+        assertEquals(null, app.container.inbox.pending)
+    }
+
+    @Test
+    fun ignoresANotificationReplayedFromRecents() {
+        app.launch()
+        app.awaitCard("Phở bò tái")
+        app.notify("/capture", Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)
+        assertEquals(null, app.container.push.route.value)
     }
 
     @Test

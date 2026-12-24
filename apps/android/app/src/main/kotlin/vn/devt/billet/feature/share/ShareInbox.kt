@@ -35,10 +35,10 @@ enum class DraftState { Idle, Clean, Dirty, Saving }
 
 enum class ArrivalDecision { Open, Replace, Ask, Defer }
 
-/** Ảnh mới tới thì làm gì với màn nhập đang mở. */
-fun decideArrival(draft: DraftState, reviewActive: Boolean): ArrivalDecision = when {
+/** Ảnh mới tới thì làm gì với form đang mở. */
+fun decideArrival(draft: DraftState, formActive: Boolean): ArrivalDecision = when {
     draft == DraftState.Saving -> ArrivalDecision.Defer
-    !reviewActive || draft == DraftState.Idle -> ArrivalDecision.Open
+    !formActive || draft == DraftState.Idle -> ArrivalDecision.Open
     draft == DraftState.Dirty -> ArrivalDecision.Ask
     else -> ArrivalDecision.Replace
 }

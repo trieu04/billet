@@ -147,6 +147,9 @@ class FakeBillet : Dispatcher() {
                     request.method == "DELETE" -> MockResponse(code = 204).also { expenses -= found }
                     request.method == "PATCH" -> {
                         val input = fields()
+                        if (input["version"]?.jsonPrimitive?.intOrNull != found.version) {
+                            return MockResponse(code = 409, body = """{"message":"Expense was changed; reload before editing"}""")
+                        }
                         val next = found.copy(
                             caption = if ("caption" in input) input.text("caption") else found.caption,
                             amountMinor = input.text("amountMinor")?.toLong() ?: found.amountMinor,
@@ -184,6 +187,7 @@ class FakeBillet : Dispatcher() {
     private fun update(input: JsonObject) {
         settings = settings.copy(
             appearance = input.text("appearance") ?: settings.appearance,
+            defaultCurrency = input.text("defaultCurrency") ?: settings.defaultCurrency,
             budgetCycleStartDay = input["budgetCycleStartDay"]?.jsonPrimitive?.intOrNull ?: settings.budgetCycleStartDay,
             introCompletedAt = if ("introCompleted" in input) "2026-12-01T00:00:00Z" else settings.introCompletedAt,
         )
@@ -200,7 +204,9 @@ class FakeBillet : Dispatcher() {
                 (query == null || listOfNotNull(expense.caption, expense.merchant).any { query.lowercase() in it.lowercase() })
         }.sortedByDescending { it.occurredAt }
         val totals = if (found.isEmpty()) emptyList() else listOf(CurrencyTotal("VND", found.sumOf { it.amountMinor }, found.size))
-        return json(ExpenseList(found, null, totals))
+        val start = url.queryParameter("cursor")?.toInt() ?: 0
+        val end = start + (url.queryParameter("limit")?.toInt() ?: 20)
+        return json(ExpenseList(found.drop(start).take(end - start), "$end".takeIf { end < found.size }, totals))
     }
 
     private fun calendar(): CalendarHistory {

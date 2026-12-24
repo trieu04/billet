@@ -1,6 +1,7 @@
 package vn.devt.billet.core.data
 
 import java.util.concurrent.CopyOnWriteArraySet
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -74,7 +75,10 @@ class Session(
             mutableState.value = SessionState.SignedIn(user)
         } catch (error: ApiException) {
             if (error.status == 401) clear() else keepUnverified()
-        } catch (_: java.io.IOException) {
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            // Mất mạng, hoặc trang chặn của wifi/proxy trả 200 không phải JSON.
             keepUnverified()
         }
     }

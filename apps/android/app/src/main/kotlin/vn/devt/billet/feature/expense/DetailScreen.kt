@@ -33,7 +33,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,6 +60,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.put
 import vn.devt.billet.core.AppServices
+import vn.devt.billet.core.api.ApiException
 import vn.devt.billet.core.api.userMessage
 import vn.devt.billet.core.billetViewModel
 import vn.devt.billet.core.device.CurrentPlace
@@ -87,6 +90,7 @@ import vn.devt.billet.core.ui.PrivateImage
 import vn.devt.billet.core.ui.Skeleton
 import vn.devt.billet.core.ui.contentWidth
 import vn.devt.billet.core.ui.rememberPermission
+import vn.devt.billet.feature.share.DraftState
 
 data class ExpenseDetail(val expense: Expense, val categories: List<Category>) {
     val category get() = categories.find { it.id == expense.categoryId }
@@ -127,6 +131,13 @@ class DetailViewModel(
 
     val editing get() = draft != null
     val dirty get() = draft != original
+    val draftState
+        get() = when {
+            !editing -> DraftState.Idle
+            saving -> DraftState.Saving
+            dirty -> DraftState.Dirty
+            else -> DraftState.Clean
+        }
 
     init {
         refresh()
@@ -249,11 +260,25 @@ class DetailViewModel(
             } catch (reason: CancellationException) {
                 throw reason
             } catch (reason: Exception) {
-                error = reason.userMessage("Không thể lưu. Hãy thử lại.")
+                error = if (reason is ApiException && reason.status == 409) {
+                    reloadAfterConflict(detail)
+                } else {
+                    reason.userMessage("Không thể lưu. Hãy thử lại.")
+                }
             } finally {
                 saving = false
             }
         }
+    }
+
+    /** Lấy phiên bản mới của khoản chi để lần lưu sau được chấp nhận, và giữ nguyên nội dung đang nhập. */
+    private suspend fun reloadAfterConflict(detail: ExpenseDetail): String = try {
+        loader.set(detail.copy(expense = services.expenses.get(id)))
+        "Khoản chi này vừa được sửa ở nơi khác. Lưu lần nữa để thay bằng nội dung bạn đang nhập."
+    } catch (reason: CancellationException) {
+        throw reason
+    } catch (reason: Exception) {
+        reason.userMessage("Không thể tải bản mới của khoản chi. Hãy thử lại.")
     }
 
     fun delete() {
@@ -275,11 +300,14 @@ class DetailViewModel(
 }
 
 @Composable
-fun DetailScreen(id: String, location: DeviceLocation, onBack: () -> Unit) {
+fun DetailScreen(id: String, location: DeviceLocation, flow: CaptureFlow, onBack: () -> Unit) {
     val model = billetViewModel(key = "expense-$id") { DetailViewModel(it, location, id) }
     val state by model.state.collectAsStateWithLifecycle()
     var focusField by remember { mutableStateOf<FormField?>(null) }
     LaunchedEffect(model.deleted) { if (model.deleted) onBack() }
+    val draftState = model.draftState
+    SideEffect { flow.reportEdit(draftState) }
+    DisposableEffect(Unit) { onDispose { flow.reportEdit(DraftState.Idle) } }
 
     val detail = state.data
     val form = model.formUi()

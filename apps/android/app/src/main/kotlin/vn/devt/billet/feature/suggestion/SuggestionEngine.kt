@@ -15,6 +15,7 @@ import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -77,13 +78,17 @@ class SuggestionEngine(private val services: AppServices, private val location: 
         // Mất mạng hoặc server lỗi thì giữ bản đã lưu; gợi ý luôn là phần tuỳ chọn.
         runCatching {
             val etag = snapshot.value?.second?.etag
-            services.api.execute("/suggestion-config", auth = true, accept = setOf(304)) {
-                if (etag != null) header("If-None-Match", etag)
-            }.use { response ->
-                if (response.code == 304) return
-                val body = withContext(Dispatchers.IO) { response.body.string() }
-                snapshot.value = userId to BilletJson.decodeFromString<Snapshot>(body)
-                withContext(Dispatchers.IO) {
+            services.api.execute(
+                "/suggestion-config",
+                auth = true,
+                build = { if (etag != null) header("If-None-Match", etag) },
+                accept = setOf(304),
+            ) { response ->
+                if (response.code != 304) {
+                    val body = response.body.string()
+                    // Đăng xuất trong lúc chờ thì không ghi lại dữ liệu vừa dọn.
+                    currentCoroutineContext().ensureActive()
+                    snapshot.value = userId to BilletJson.decodeFromString<Snapshot>(body)
                     directory.mkdirs()
                     file.writeText(body)
                 }
@@ -134,11 +139,15 @@ class SuggestionEngine(private val services: AppServices, private val location: 
             val http = services.api.http.newBuilder()
                 .callTimeout(request.deadlineMs, TimeUnit.MILLISECONDS)
                 .build()
-            services.api.execute("/expense-inferences", auth = true, http = http) {
-                header(DEADLINE_HEADER, request.deadlineMs.toString())
-                post(form)
-            }.use { response ->
-                ensureActive()
+            services.api.execute(
+                "/expense-inferences",
+                auth = true,
+                build = {
+                    header(DEADLINE_HEADER, request.deadlineMs.toString())
+                    post(form)
+                },
+                http = http,
+            ) { response ->
                 BilletJson.decodeFromString<InferenceResult>(response.body.string())
             }
         }

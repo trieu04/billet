@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
@@ -17,10 +18,13 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 
-/** Tải lại khi màn hình trở lại, trừ lần đầu vì ViewModel đã tự tải. */
+/**
+ * Tải lại khi màn hình trở lại, trừ lần đầu vì ViewModel đã tự tải. Cờ phải sống qua điều hướng: mở màn
+ * con thì màn này bị gỡ khỏi composition trong khi ViewModel vẫn giữ dữ liệu cũ.
+ */
 @Composable
 fun RefreshOnResume(refresh: () -> Unit) {
-    var first by remember { mutableStateOf(true) }
+    var first by rememberSaveable { mutableStateOf(true) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         if (first) first = false else refresh()
     }

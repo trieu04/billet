@@ -72,7 +72,16 @@ class DeviceLocation(private val context: Context) {
         }
     }
 
-    private suspend fun address(position: Location): Address? {
+    /** `null` khi không tra được, kể cả lúc mất mạng: có toạ độ thì vẫn dùng được. */
+    private suspend fun address(position: Location): Address? = try {
+        lookUp(position)
+    } catch (error: CancellationException) {
+        throw error
+    } catch (_: Exception) {
+        null
+    }
+
+    private suspend fun lookUp(position: Location): Address? {
         if (!Geocoder.isPresent()) return null
         val geocoder = Geocoder(context, ViLocale)
         if (Build.VERSION.SDK_INT >= 33) {

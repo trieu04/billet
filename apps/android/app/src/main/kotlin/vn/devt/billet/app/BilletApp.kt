@@ -29,6 +29,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -75,7 +76,8 @@ import vn.devt.billet.feature.share.decideArrival
 import vn.devt.billet.feature.statistics.linkedPeriod
 import vn.devt.billet.feature.suggestion.SuggestionSettingsScreen
 
-// Navigation tìm serializer bằng reflection, nên các route không được `private`.
+// Navigation tìm serializer bằng reflection, nên các route không được `private`. So route bằng `hasRoute`,
+// không bằng tên lớp: R8 đổi tên lớp trong bản release.
 @Serializable
 internal data object LoginRoute
 
@@ -175,7 +177,7 @@ private fun SignedIn(container: AppContainer, user: User?, themeDark: Boolean) {
     val nav = rememberNavController()
     val home = rememberSaveable(saver = Saver({ it.tab.name }, { HomeState(HomeTab.valueOf(it)) })) { HomeState() }
     val entry by nav.currentBackStackEntryAsState()
-    val capturing = entry?.destination?.route == CaptureRoute::class.qualifiedName
+    val capturing = entry?.destination?.hasRoute<CaptureRoute>() == true
     val lock = container.lock
     val scope = rememberCoroutineScope()
     val activity = LocalActivity.current as? FragmentActivity
@@ -275,7 +277,7 @@ private fun MainNavigation(container: AppContainer, nav: NavHostController, home
             }
         }
         composable<ExpenseRoute> { entry ->
-            DetailScreen(entry.toRoute<ExpenseRoute>().id, container.location) { nav.popBackStack() }
+            DetailScreen(entry.toRoute<ExpenseRoute>().id, container.location, container.flow) { nav.popBackStack() }
         }
         composable<SearchRoute> { entry ->
             SearchScreen(entry.savedStateHandle, { nav.popBackStack() }) { nav.navigate(ExpenseRoute(it)) { launchSingleTop = true } }
@@ -310,7 +312,7 @@ private fun IntroGate(container: AppContainer, nav: NavHostController) {
         }
         checked = true
         val done = OnboardingFlags(container.services.prefs, profile.id).introDone
-        val atHome = nav.currentDestination?.route == HomeRoute::class.qualifiedName
+        val atHome = nav.currentDestination?.hasRoute<HomeRoute>() == true
         if (atHome && shouldShowIntro(profile, done, container.inbox.pending != null)) nav.navigate(IntroRoute)
     }
 }
@@ -319,11 +321,14 @@ private fun IntroGate(container: AppContainer, nav: NavHostController) {
 private fun NotificationRouter(container: AppContainer, nav: NavHostController, home: HomeState) {
     val route by container.push.route.collectAsStateWithLifecycle()
     // Đang nhập dở thì giữ thông báo lại, không cướp mất nội dung chưa lưu.
-    val editing = container.flow.draft == DraftState.Dirty || container.flow.draft == DraftState.Saving
+    val flow = container.flow
+    val editing = flow.draft == DraftState.Dirty || flow.draft == DraftState.Saving
     LaunchedEffect(route, editing) {
         val target = route ?: return@LaunchedEffect
         if (editing) return@LaunchedEffect
         container.push.consumeRoute()
+        // Ảnh chia sẻ chưa sửa gì thì bỏ luôn, nếu không nó tự mở lại và che mất đích của thông báo.
+        flow.reviewSharedId?.let(container.inbox::complete)
         nav.home()
         when (target) {
             NotificationRoute.Capture -> nav.navigate(CaptureRoute)
@@ -345,14 +350,14 @@ private fun ShareCoordinator(container: AppContainer, nav: NavHostController) {
         inbox.open(image)
         nav.review(ReviewArgs(image.file, image.receivedAt, sharedId = image.id))
     }
-    LaunchedEffect(pending?.id, flow.draft, flow.reviewActive, flow.reviewSharedId) {
+    LaunchedEffect(pending?.id, flow.draft, flow.formActive, flow.reviewSharedId) {
         val image = pending ?: return@LaunchedEffect
         if (image.id == flow.reviewSharedId) return@LaunchedEffect
         val current = nav.currentBackStackEntry
-        val restored = current?.destination?.route?.startsWith(ReviewRoute::class.qualifiedName.orEmpty()) == true &&
+        val restored = current?.destination?.hasRoute<ReviewRoute>() == true &&
             current.toRoute<ReviewRoute>().sharedId == image.id
         if (restored) return@LaunchedEffect
-        when (decideArrival(flow.draft, flow.reviewActive)) {
+        when (decideArrival(flow.draft, flow.formActive)) {
             ArrivalDecision.Open, ArrivalDecision.Replace -> open(image)
             ArrivalDecision.Ask -> asking = image
             ArrivalDecision.Defer -> Unit

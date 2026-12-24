@@ -128,8 +128,12 @@ fun HomeScreen(state: HomeState, flow: CaptureFlow, initial: String?, actions: H
     LaunchedEffect(saved) {
         if (saved != null) {
             state.select(HomeTab.Journal)
-            snackbar.showSnackbar("Đã lưu vào dòng thời gian")
-            flow.savedExpenseId = null
+            try {
+                snackbar.showSnackbar("Đã lưu vào dòng thời gian")
+            } finally {
+                // Rời Home giữa chừng cũng coi như đã báo, để lúc quay lại không bị kéo về Nhật ký.
+                flow.savedExpenseId = null
+            }
         }
     }
     Box(Modifier.fillMaxSize().background(Billet.colors.canvas)) {

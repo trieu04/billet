@@ -84,8 +84,14 @@ data class PhotoFlight(val expenseId: String, val photo: File, val from: Rect, v
 class CaptureFlow(val files: CaptureFiles) {
     var reviewActive by mutableStateOf(false)
         private set
-    var draft by mutableStateOf(DraftState.Idle)
-        private set
+    private var review by mutableStateOf(DraftState.Idle)
+
+    /** Trạng thái form sửa của màn chi tiết; [DraftState.Idle] khi không sửa. */
+    private var edit by mutableStateOf(DraftState.Idle)
+
+    /** Form đang mở, dù là nhập mới hay sửa khoản cũ; ảnh chia sẻ và thông báo không được cướp mất nó. */
+    val draft get() = if (edit != DraftState.Idle) edit else review
+    val formActive get() = reviewActive || edit != DraftState.Idle
     var reviewSharedId by mutableStateOf<String?>(null)
         private set
 
@@ -97,14 +103,18 @@ class CaptureFlow(val files: CaptureFiles) {
 
     fun reportReview(state: DraftState, sharedId: String?) {
         reviewActive = true
-        draft = state
+        review = state
         reviewSharedId = sharedId
     }
 
     fun endReview() {
         reviewActive = false
-        draft = DraftState.Idle
+        review = DraftState.Idle
         reviewSharedId = null
+    }
+
+    fun reportEdit(state: DraftState) {
+        edit = state
     }
 
     fun saved(expenseId: String, photo: File?, bounds: Rect?) {

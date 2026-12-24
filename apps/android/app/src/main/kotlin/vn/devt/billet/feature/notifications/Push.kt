@@ -60,10 +60,14 @@ class PushNotifications(private val services: AppServices, private val activityC
         mutableRoute.value = null
     }
 
-    /** Đọc đích từ intent mở app, rồi xoá nó để xoay màn hình không điều hướng lại. */
+    /**
+     * Đọc đích từ intent mở app, rồi xoá nó để xoay màn hình không điều hướng lại. Mở từ Recents thì
+     * Android gửi lại intent của thông báo cũ, nên bỏ qua.
+     */
     fun open(intent: Intent) {
         val raw = intent.getStringExtra(EXTRA_ROUTE) ?: return
         intent.removeExtra(EXTRA_ROUTE)
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         notificationRoute(raw)?.let { mutableRoute.value = it }
     }
 

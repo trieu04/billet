@@ -84,6 +84,22 @@ class SessionTest {
     }
 
     @Test
+    fun keepsTheSessionBehindAWifiLoginPage() = runBlocking {
+        server.enqueue(reply(200, "<html>Đăng nhập wifi</html>"))
+        session.restore()
+        assertEquals(SessionState.SignedIn(null), session.state.value)
+        assertEquals("old", store.tokens?.access)
+    }
+
+    @Test
+    fun readsResponsesOffTheCallingThread() = runBlocking {
+        server.enqueue(reply(200, user))
+        val caller = Thread.currentThread()
+        val reader = api.execute("/profile", auth = false, build = {}) { Thread.currentThread() }
+        assertTrue(reader !== caller)
+    }
+
+    @Test
     fun rotatesAnExpiredToken() = runBlocking {
         server.enqueue(reply(401))
         server.enqueue(reply(200, rotated))

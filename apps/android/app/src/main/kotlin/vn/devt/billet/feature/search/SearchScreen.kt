@@ -113,12 +113,14 @@ import vn.devt.billet.core.ui.RefreshOnResume
 import vn.devt.billet.core.ui.SectionTitle
 import vn.devt.billet.core.ui.SegmentedControl
 import vn.devt.billet.core.ui.Skeleton
+import vn.devt.billet.core.ui.StaleBanner
 import vn.devt.billet.core.ui.categoryColor
 import vn.devt.billet.core.ui.contentWidth
 import vn.devt.billet.feature.expense.ExpenseRow
 
 private const val DEBOUNCE_MS = 300L
 private const val PAGE_SIZE = 30
+private const val MAX_PAGE_SIZE = 100
 private const val FILTERS = "filters"
 
 data class SearchResults(
@@ -139,6 +141,11 @@ class SearchViewModel(private val services: AppServices, private val saved: Save
         private set
     var loadingMore by mutableStateOf(false)
         private set
+    var refreshing by mutableStateOf(false)
+        private set
+
+    /** Bộ lọc của danh sách đang cuộn; chỉ khi nó đổi mới cuộn về đầu. */
+    var scrolledFilters: SearchFilters? = null
     val categories = services.categories.cached
     private var job: Job? = null
 
@@ -162,24 +169,40 @@ class SearchViewModel(private val services: AppServices, private val saved: Save
     private fun run(wait: Long) {
         job?.cancel()
         loadingMore = false
+        refreshing = true
         val asked = filters
+        val shown = results?.takeIf { it.filters == asked }
         job = viewModelScope.launch {
             delay(wait)
             results = try {
-                val page = services.expenses.list(asked.toExpenseFilter(LocalDate.now(), ZoneId.systemDefault()), PAGE_SIZE)
-                SearchResults(asked, page.data, page.nextCursor, page.totals)
+                fetch(asked, shown?.items?.size ?: 0)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                SearchResults(asked, error = error.userMessage("Không thể tìm kiếm"))
+                (shown ?: SearchResults(asked)).copy(error = error.userMessage("Không thể tìm kiếm"))
             }
+            refreshing = false
         }
+    }
+
+    /** Lấy ít nhất [size] mục, để tải lại không rút ngắn danh sách người dùng đã cuộn qua. */
+    private suspend fun fetch(asked: SearchFilters, size: Int): SearchResults {
+        val filter = asked.toExpenseFilter(LocalDate.now(), ZoneId.systemDefault())
+        val first = services.expenses.list(filter, size.coerceIn(PAGE_SIZE, MAX_PAGE_SIZE))
+        val items = first.data.associateByTo(LinkedHashMap()) { it.id }
+        var cursor = first.nextCursor
+        while (cursor != null && items.size < size) {
+            val page = services.expenses.list(filter, MAX_PAGE_SIZE, cursor)
+            page.data.forEach { items[it.id] = it }
+            cursor = page.nextCursor?.takeIf { it != cursor }
+        }
+        return SearchResults(asked, items.values.toList(), cursor, first.totals)
     }
 
     fun loadMore() {
         val current = results ?: return
         val cursor = current.cursor ?: return
-        if (loadingMore || current.filters != filters) return
+        if (loadingMore || refreshing || current.filters != filters) return
         loadingMore = true
         job = viewModelScope.launch {
             try {
@@ -217,22 +240,29 @@ fun SearchScreen(state: SavedStateHandle, onBack: () -> Unit, onExpense: (String
     val groups = remember(results, today) { groupByDay(results?.items.orEmpty(), ZoneId.systemDefault()) }
     val list = rememberLazyListState()
     val nearEnd by remember { derivedStateOf { (list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= list.layoutInfo.totalItemsCount - 6 } }
-    LaunchedEffect(nearEnd, results) { if (nearEnd) model.loadMore() }
-    LaunchedEffect(results?.filters) { list.scrollToItem(0) }
+    LaunchedEffect(nearEnd, results, model.refreshing) { if (nearEnd) model.loadMore() }
+    LaunchedEffect(results?.filters) {
+        val shown = results?.filters ?: return@LaunchedEffect
+        if (model.scrolledFilters != shown) list.scrollToItem(0)
+        model.scrolledFilters = shown
+    }
 
     Column(Modifier.fillMaxSize().background(Billet.colors.canvas).statusBarsPadding().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         SearchBar(filters.text, filters.isEmpty, model::text, onBack)
         FilterChips(filters, { filtering = true }, { choosingDates = true }, model::apply)
         when {
             results == null -> SearchSkeleton()
-            results.error != null -> ErrorState(results.error, model::refresh)
+            results.error != null && results.items.isEmpty() -> ErrorState(results.error, model::refresh)
             results.items.isEmpty() -> EmptyState(
                 Icons.Rounded.SearchOff,
                 if (filters.isEmpty) "Chưa có khoản chi nào" else "Không có khoản nào khớp",
                 if (filters.isEmpty) "Khoản chi bạn lưu sẽ hiện ở đây." else "Thử bớt bộ lọc hoặc tìm từ khác.",
             ) { if (!filters.isEmpty) PrimaryButton("Xoá bộ lọc", { model.apply(SearchFilters()) }) }
             else -> LazyColumn(Modifier.contentWidth().weight(1f), list, PaddingValues(bottom = 32.dp)) {
-                item("totals") { Totals(results.totals) }
+                item("totals") {
+                    StaleBanner(results.error, model::refresh, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                    Totals(results.totals)
+                }
                 groups.forEach { group ->
                     stickyHeader(group.date.toString()) {
                         Row(
