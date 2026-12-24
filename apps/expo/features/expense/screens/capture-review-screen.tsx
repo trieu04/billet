@@ -55,6 +55,7 @@ import { AnimatedPressable } from '@/features/ui/motion'
 import { expensePhotoAspectRatio } from '@/features/ui/media'
 import { colors, fonts } from '@/features/ui/theme'
 import { useKeyboardVisible } from '@/features/ui/use-keyboard-visible'
+import { LocationPrimerSheet } from '../components/location-primer-sheet'
 
 type ActiveField = 'amount' | 'caption' | 'merchant' | 'location' | 'time'
 
@@ -94,7 +95,8 @@ export function CaptureReviewScreen() {
     setData: setCategories,
   } = useApiResource(loadCategories)
   const [caption, setCaption] = useState('')
-  const { changeLocation, coordinates, fillCurrentPlace, locating, location } = useLocationField()
+  const { changeLocation, coordinates, fillCurrentPlace, locating, location, locationPrimer } =
+    useLocationField()
   const [activeField, setActiveField] = useState<ActiveField | null>(null)
   const [saving, setSaving] = useState(false)
   const [leaving, setLeaving] = useState(false)
@@ -684,6 +686,11 @@ export function CaptureReviewScreen() {
           />
         ) : null}
       </KeyboardAvoidingView>
+      <LocationPrimerSheet
+        onAllow={() => void locationPrimer.allow().then(setError)}
+        onLater={locationPrimer.dismiss}
+        status={locationPrimer.status}
+      />
     </SafeAreaView>
   )
 }

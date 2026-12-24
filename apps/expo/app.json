@@ -2,6 +2,7 @@
   "expo": {
     "name": "Billet",
     "slug": "billet",
+    "owner": "trieu04",
     "orientation": "portrait",
     "scheme": "billet",
     "userInterfaceStyle": "automatic",
@@ -97,6 +98,11 @@
         "backgroundColor": "#FFFCF7"
       }
     },
-    "icon": "./assets/icons/icon.png"
+    "icon": "./assets/icons/icon.png",
+    "extra": {
+      "eas": {
+        "projectId": "687c60bb-5a17-4cfb-a69a-b5f97910cc58"
+      }
+    }
   }
 }

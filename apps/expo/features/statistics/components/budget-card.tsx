@@ -1,12 +1,13 @@
 import { Feather } from '@expo/vector-icons'
 import { StyleSheet, Text, View } from 'react-native'
 
-import { formatMoney } from '@/features/api/format'
 import type { Budget } from '@/features/api/types'
+import { spokenAmounts } from '@/features/ui/money-display'
+import { useMoneyVisibility } from '@/features/ui/money-visibility'
 import { cardShadow } from '@/features/ui/card'
 import { AnimatedPressable } from '@/features/ui/motion'
 import { colors, fonts } from '@/features/ui/theme'
-import { averageMinor, budgetStatus } from '../screens/statistics-model'
+import { budgetStatus } from '../screens/statistics-model'
 
 type BudgetCardProps = {
   budget: Budget
@@ -27,6 +28,7 @@ export function BudgetCard({
   monthLabel,
   onSetBudget,
 }: BudgetCardProps) {
+  const { format } = useMoneyVisibility()
   if (!budget.isSet || !budget.limitMinor) {
     if (!onSetBudget) return null
     return (
@@ -54,14 +56,22 @@ export function BudgetCard({
   const remaining = Number(budget.remainingMinor ?? 0)
   const message =
     remaining < 0
-      ? `Vượt hạn mức ${formatMoney(String(-remaining), budget.currency)}`
+      ? `Vượt hạn mức ${format(String(-remaining), budget.currency)}`
       : elapsedShare !== null && daysLeft > 0
-        ? `Còn ${formatMoney(String(remaining), budget.currency)} · khoảng ${formatMoney(averageMinor(String(remaining), daysLeft), budget.currency)}/ngày`
-        : `Còn dư ${formatMoney(String(remaining), budget.currency)}`
+        ? `Còn ${format(String(remaining), budget.currency)} · ${daysLeft} ngày nữa`
+        : `Còn dư ${format(String(remaining), budget.currency)}`
+  // The same allowance as the journal's pace strip, fixed for the day (BR-16).
+  const allowance = budget.today?.allowanceMinor
+  const todayLine =
+    allowance && Number(allowance) > 0
+      ? `Hôm nay nên chi tối đa ${format(allowance, budget.currency)}`
+      : null
 
   return (
     <View
-      accessibilityLabel={`Ngân sách ${monthLabel}: đã chi ${formatMoney(budget.spentMinor, budget.currency)} trên ${formatMoney(budget.limitMinor, budget.currency)}. ${message}.`}
+      accessibilityLabel={spokenAmounts(
+        `Ngân sách ${monthLabel}: đã chi ${format(budget.spentMinor, budget.currency)} trên ${format(budget.limitMinor, budget.currency)}. ${message}.${todayLine ? ` ${todayLine}.` : ''}`,
+      )}
       accessible
       style={[cardShadow, styles.card]}
     >
@@ -70,8 +80,8 @@ export function BudgetCard({
         <Text style={styles.percent}>{Math.round(status.ratio * 100)}%</Text>
       </View>
       <Text style={styles.amounts}>
-        <Text style={styles.spent}>{formatMoney(budget.spentMinor, budget.currency)}</Text>
-        {` / ${formatMoney(budget.limitMinor, budget.currency)}`}
+        <Text style={styles.spent}>{format(budget.spentMinor, budget.currency)}</Text>
+        {` / ${format(budget.limitMinor, budget.currency)}`}
       </Text>
       <View style={styles.track}>
         <View
@@ -90,6 +100,7 @@ export function BudgetCard({
         ) : null}
         <Text style={[styles.hint, status.tone === 'over' && styles.over]}>{message}</Text>
       </View>
+      {todayLine ? <Text style={styles.today}>{todayLine}</Text> : null}
       {elapsedShare !== null && status.tone === 'ahead' ? (
         <Text style={styles.hint}>Đang chi nhanh hơn nhịp của tháng.</Text>
       ) : null}
@@ -135,6 +146,7 @@ const styles = StyleSheet.create({
     width: 2,
   },
   percent: { color: colors.text, fontFamily: fonts.semibold, fontSize: 14 },
+  today: { color: colors.text, fontFamily: fonts.medium, fontSize: 13 },
   spent: { color: colors.text, fontFamily: fonts.amount, fontSize: 18 },
   title: { color: colors.text, fontFamily: fonts.semibold, fontSize: 16 },
   track: { backgroundColor: colors.chip, borderRadius: 6, height: 12 },

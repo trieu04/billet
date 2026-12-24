@@ -16,12 +16,14 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { apiRequest } from '@/features/api/client'
-import { formatMoney, localMonth } from '@/features/api/format'
 import type { Budget, Profile } from '@/features/api/types'
 import { useApiResource } from '@/features/api/use-api-resource'
 import { useSession } from '@/features/auth/session'
+import { cycleLabel } from '@/features/budget'
 import { useBiometricLock } from '@/features/settings/biometric-lock'
 import { deviceTimezone, updateSettings } from '@/features/settings/settings-api'
+import { spokenAmounts } from '@/features/ui/money-display'
+import { useMoneyVisibility } from '@/features/ui/money-visibility'
 import { StackHeader } from '@/features/ui/blur-header'
 import { cardShadow } from '@/features/ui/card'
 import { headerHeight } from '@/features/ui/header-metrics'
@@ -30,20 +32,15 @@ import { colors, fonts } from '@/features/ui/theme'
 
 import { DeleteAccountModal } from './delete-account-modal'
 
-const currentMonthNumber = new Date().getMonth() + 1
-const daysRemaining =
-  new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate() -
-  new Date().getDate() +
-  1
-
 export function ProfileScreen() {
   const { deleteAccount, logout, requestAccountDeletion, token } = useSession()
+  const { format, hidden: amountsHidden, setHidden: setAmountsHidden } = useMoneyVisibility()
   const biometric = useBiometricLock()
   const insets = useSafeAreaInsets()
   const load = useCallback(async (token: string) => {
     const profile = await apiRequest<Profile>('/profile', { token })
     const budget = await apiRequest<Budget>(
-      `/budgets?month=${localMonth()}&currency=${profile.settings.defaultCurrency}`,
+      `/budgets?currency=${profile.settings.defaultCurrency}`,
       { token },
     )
     return { profile, budget }
@@ -56,6 +53,12 @@ export function ProfileScreen() {
   const cardsEntrance = useEntranceAnimation(100, 10)
   const profile = data?.profile
   const budget = data?.budget
+  const spentText = format(budget?.spentMinor ?? '0', budget?.currency)
+  const limitText = budget?.limitMinor ? format(budget.limitMinor, budget.currency) : 'Chưa đặt'
+  const budgetText = `${spentText} / ${limitText}`
+  const budgetHint = budget?.remainingMinor
+    ? `Còn ${format(budget.remainingMinor, budget.currency)} cho ${budget.today?.daysLeft ?? 0} ngày`
+    : 'Bạn chưa đặt ngân sách tháng này'
   const settings: Array<{ label: string; onPress(): void; value: string }> = [
     {
       label: 'Tiền tệ',
@@ -196,12 +199,11 @@ export function ProfileScreen() {
           onPress={() => openSettings('budget')}
           style={[cardShadow, styles.budget, cardsEntrance]}
         >
-          <Text style={styles.sectionLabel}>Ngân sách tháng {currentMonthNumber}</Text>
-          <Text style={styles.budgetAmount}>
-            {formatMoney(budget?.spentMinor ?? '0', budget?.currency)}{' '}
-            <Text style={styles.budgetLimit}>
-              / {budget?.limitMinor ? formatMoney(budget.limitMinor, budget.currency) : 'Chưa đặt'}
-            </Text>
+          <Text style={styles.sectionLabel}>
+            Ngân sách {budget ? cycleLabel(budget.cycle).replace('Tháng', 'tháng') : 'tháng này'}
+          </Text>
+          <Text accessibilityLabel={spokenAmounts(budgetText)} style={styles.budgetAmount}>
+            {spentText} <Text style={styles.budgetLimit}>/ {limitText}</Text>
           </Text>
           <View style={styles.track}>
             <Animated.View
@@ -216,10 +218,8 @@ export function ProfileScreen() {
               ]}
             />
           </View>
-          <Text style={styles.budgetHint}>
-            {budget?.remainingMinor
-              ? `Còn ${formatMoney(budget.remainingMinor, budget.currency)} cho ${daysRemaining} ngày`
-              : 'Bạn chưa đặt ngân sách tháng này'}
+          <Text accessibilityLabel={spokenAmounts(budgetHint)} style={styles.budgetHint}>
+            {budgetHint}
           </Text>
         </AnimatedPressable>
 
@@ -242,17 +242,22 @@ export function ProfileScreen() {
 
         <View style={[cardShadow, styles.group, styles.lastGroup]}>
           <AnimatedPressable
-            accessibilityHint="Mở lịch nhắc chi tiết"
+            accessibilityHint="Mở lịch nhắc và tóm tắt"
             accessibilityRole="button"
             onPress={() => openSettings('reminder')}
             style={[styles.row, styles.border]}
           >
             <View style={styles.flex}>
-              <Text style={styles.rowLabel}>Nhắc ghi chép</Text>
+              <Text style={styles.rowLabel}>Nhắc và tóm tắt</Text>
               <Text style={styles.rowHint}>
-                {profile?.settings.reminderEnabled
-                  ? `Mỗi ngày lúc ${profile.settings.reminderTime ?? '20:00'}`
-                  : 'Đang tắt'}
+                {[
+                  profile?.settings.reminderEnabled
+                    ? `Nhắc lúc ${profile.settings.reminderTime ?? '20:00'}`
+                    : 'Nhắc đang tắt',
+                  profile?.settings.summaryEnabled ? 'Tóm tắt đang bật' : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
               </Text>
             </View>
             <Feather color="#A0978D" name="chevron-right" size={18} />
@@ -267,6 +272,17 @@ export function ProfileScreen() {
               thumbColor="white"
               trackColor={{ false: '#DDD5C9', true: '#F2A183' }}
               value={biometric.enabled}
+            />
+          </View>
+          <View style={[styles.row, styles.border]}>
+            <Text style={styles.rowLabel}>Ẩn số tiền trên máy này</Text>
+            <Switch
+              accessibilityLabel="Ẩn số tiền trên máy này"
+              ios_backgroundColor="#DDD5C9"
+              onValueChange={setAmountsHidden}
+              thumbColor="white"
+              trackColor={{ false: '#DDD5C9', true: '#F2A183' }}
+              value={amountsHidden}
             />
           </View>
           <AnimatedPressable

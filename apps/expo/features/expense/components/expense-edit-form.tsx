@@ -39,6 +39,7 @@ import { ExpenseDetailRow } from './expense-detail-row'
 import { ExpenseFormHeader } from './expense-form-header'
 import { ExpenseInputBar, type InputBarSuggestion } from './expense-input-bar'
 import { PhotoExpenseEditor } from './photo-expense-editor'
+import { LocationPrimerSheet } from './location-primer-sheet'
 
 export type ExpenseEditField = 'merchant' | 'location' | 'time'
 type ActiveField = 'amount' | 'caption' | ExpenseEditField
@@ -79,9 +80,8 @@ export function ExpenseEditForm({
   const [merchant, setMerchant] = useState(expense.merchant ?? '')
   const [categoryId, setCategoryId] = useState(expense.categoryId)
   const [time, setTime] = useState(initialTime)
-  const { changeLocation, coordinates, fillCurrentPlace, locating, location } = useLocationField(
-    expense.location ?? '',
-  )
+  const { changeLocation, coordinates, fillCurrentPlace, locating, location, locationPrimer } =
+    useLocationField(expense.location ?? '')
   const [activeField, setActiveField] = useState<ActiveField | null>(null)
   const [saving, setSaving] = useState(false)
   const [leaving, setLeaving] = useState(false)
@@ -395,6 +395,11 @@ export function ExpenseEditForm({
           />
         ) : null}
       </KeyboardAvoidingView>
+      <LocationPrimerSheet
+        onAllow={() => void locationPrimer.allow().then(setError)}
+        onLater={locationPrimer.dismiss}
+        status={locationPrimer.status}
+      />
     </SafeAreaView>
   )
 }

@@ -70,6 +70,51 @@ function normalizeCycleStartDay(value: number) {
  * days, as on the server. A current period ends tonight, and it is compared with the same number
  * of days from the start of the previous period.
  */
+export type LinkedPeriod = { period: 'week' | 'month'; date: string | null }
+
+/**
+ * The period a link such as a summary notification asks for: `period=week|month`, and
+ * optionally `date=YYYY-MM-DD`, a day inside it. Anything else opens the default view.
+ */
+export function linkedPeriod(params: { period?: unknown; date?: unknown }): LinkedPeriod | null {
+  const { period, date } = params
+  if (period !== 'week' && period !== 'month') return null
+  const valid = typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date)
+  return { period, date: valid && localDate(parseLocalDate(date)) === date ? date : null }
+}
+
+/**
+ * Offset of the period holding `date` (`YYYY-MM-DD`), counted back from the one holding today,
+ * as `reportWindow` takes it. A future date gives the current period.
+ */
+export function offsetForDate(
+  period: StatisticsPeriod,
+  date: string,
+  today = new Date(),
+  cycleStartDay = 1,
+) {
+  const target = parseLocalDate(date)
+  const day = startOfLocalDay(today)
+  let offset: number
+  if (period === 'week') {
+    const monday = (value: Date) => addDays(value, -((value.getDay() + 6) % 7))
+    offset = Math.round(dayDifference(monday(day), monday(target)) / 7)
+  } else if (period === 'month') {
+    const startDay = normalizeCycleStartDay(cycleStartDay)
+    const cycle = (value: Date) =>
+      value.getFullYear() * 12 + value.getMonth() - (value.getDate() >= startDay ? 0 : 1)
+    offset = cycle(target) - cycle(day)
+  } else {
+    offset = target.getFullYear() - day.getFullYear()
+  }
+  return Math.min(0, offset)
+}
+
+function parseLocalDate(value: string) {
+  const [year, month, day] = value.split('-').map(Number)
+  return new Date(year, month - 1, day)
+}
+
 export function reportWindow(
   period: StatisticsPeriod,
   offset = 0,
@@ -322,4 +367,20 @@ export function budgetStatus(spentMinor: string, limitMinor: string, elapsedShar
   const tone: BudgetTone =
     ratio > 1 ? 'over' : elapsedShare !== null && ratio > elapsedShare + 0.05 ? 'ahead' : 'on'
   return { ratio, tone }
+}
+
+/**
+ * Today's allowance to draw on a week chart (F2), when the week overlaps the cycle in progress
+ * and that cycle has a limit; null otherwise.
+ */
+export function weekDailyLimit(
+  range: Pick<ReportWindow, 'period' | 'start' | 'end'>,
+  budget: Pick<Budget, 'cycle' | 'today'> | null | undefined,
+) {
+  if (range.period !== 'week' || !budget?.today?.allowanceMinor) return null
+  const first = localDate(range.start)
+  const last = localDate(addDays(range.end, -1))
+  if (last < budget.cycle.startDate || first > budget.cycle.endDate) return null
+  const allowance = Number(budget.today.allowanceMinor)
+  return allowance > 0 ? allowance : null
 }

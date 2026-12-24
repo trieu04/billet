@@ -9,3 +9,8 @@ expo-env.d.ts
 /ios
 /android
 /modules/*/android/build
+
+# Firebase client configuration: local copies for development builds; EAS builds read file
+# environment variables GOOGLE_SERVICES_JSON and GOOGLE_SERVICE_INFO_PLIST. Never commit them.
+/google-services.json
+/GoogleService-Info.plist

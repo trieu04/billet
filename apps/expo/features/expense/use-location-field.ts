@@ -1,6 +1,9 @@
 import { useRef, useState } from 'react'
+import { Linking, Platform } from 'react-native'
 
-import { readCurrentPlace } from './current-place'
+import type { PrimerStatus } from '@/features/ui/permission-primer-content'
+
+import { locationPermission, readCurrentPlace } from './current-place'
 
 /** The location text of an expense, typed or filled from the current position. */
 export function useLocationField(initial = '') {
@@ -9,6 +12,8 @@ export function useLocationField(initial = '') {
     null,
   )
   const [locating, setLocating] = useState(false)
+  // Set while the location primer explains the permission before the system prompt.
+  const [primer, setPrimer] = useState<PrimerStatus | null>(null)
   // Bumped when the text is typed, so a slower GPS result does not overwrite it.
   const revision = useRef(0)
 
@@ -18,8 +23,7 @@ export function useLocationField(initial = '') {
     setCoordinates(null)
   }
 
-  /** Returns a message for the user when no place could be filled. */
-  const fillCurrentPlace = async (): Promise<string | null> => {
+  const fill = async (): Promise<string | null> => {
     const startedAt = revision.current
     setLocating(true)
     const place = await readCurrentPlace()
@@ -33,5 +37,39 @@ export function useLocationField(initial = '') {
     return null
   }
 
-  return { changeLocation, coordinates, fillCurrentPlace, locating, location }
+  /**
+   * Returns a message for the user when no place could be filled. Without the permission yet,
+   * shows the primer instead and returns null; the primer's own button continues.
+   */
+  const fillCurrentPlace = async (): Promise<string | null> => {
+    const permission = await locationPermission()
+    if (permission !== 'granted') {
+      setPrimer(permission)
+      return null
+    }
+    return fill()
+  }
+
+  const allowLocation = async (): Promise<string | null> => {
+    if (primer === 'denied' && Platform.OS !== 'web') {
+      setPrimer(null)
+      await Linking.openSettings()
+      return null
+    }
+    setPrimer(null)
+    return fill()
+  }
+
+  return {
+    changeLocation,
+    coordinates,
+    fillCurrentPlace,
+    locating,
+    location,
+    locationPrimer: {
+      allow: allowLocation,
+      dismiss: () => setPrimer(null),
+      status: primer,
+    },
+  }
 }

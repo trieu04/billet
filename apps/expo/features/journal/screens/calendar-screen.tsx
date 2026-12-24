@@ -3,7 +3,6 @@ import { LinearGradient } from 'expo-linear-gradient'
 import { router } from 'expo-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  ActivityIndicator,
   type LayoutChangeEvent,
   Pressable,
   ScrollView,
@@ -17,13 +16,17 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { AuthenticatedImage } from '@/features/api/authenticated-image'
 import { apiRequest } from '@/features/api/client'
-import { formatMoney, localDate, localMonth } from '@/features/api/format'
-import type { Calendar, CalendarHistory } from '@/features/api/types'
+import { localDate, localMonth } from '@/features/api/format'
+import type { BudgetCycle, Calendar, CalendarHistory } from '@/features/api/types'
 import { useApiResource } from '@/features/api/use-api-resource'
 import { useSession } from '@/features/auth/session'
+import { useBudgetOverview } from '@/features/budget'
+import { spokenAmounts } from '@/features/ui/money-display'
+import { useMoneyVisibility } from '@/features/ui/money-visibility'
 import { headerHeight, weekdayBarHeight } from '@/features/ui/header-metrics'
 import { expenseThumbnailAspectRatio } from '@/features/ui/media'
 import { AnimatedPressable } from '@/features/ui/motion'
+import { Skeleton, SkeletonGroup } from '@/features/ui/skeleton'
 import { colors, fonts } from '@/features/ui/theme'
 import {
   buildCalendar,
@@ -39,6 +42,7 @@ const todayKey = localDate()
 
 export function CalendarScreen() {
   const { token } = useSession()
+  const { format } = useMoneyVisibility()
   const currentMonth = localMonth()
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Ho_Chi_Minh'
   const { width } = useWindowDimensions()
@@ -58,6 +62,11 @@ export function CalendarScreen() {
     [currentMonth, timezone],
   )
   const { data, error, loading, refresh } = useApiResource(load)
+  // The grid stays on calendar months; with a cycle start day other than 1, the days of the cycle
+  // in progress get a pale band so its bounds show (F1).
+  const { data: overview } = useBudgetOverview()
+  const cycle = overview?.budget.cycle
+  const cycleRange = cycle && cycle.startDay !== 1 ? cycle : null
   const calendars = useMemo(() => data?.months ?? [], [data?.months])
   const daysByMonth = useMemo(
     () => calendars.map((calendar) => buildCalendar(calendar.month, calendar)),
@@ -112,7 +121,7 @@ export function CalendarScreen() {
         showsVerticalScrollIndicator={false}
         style={styles.monthsViewport}
       >
-        {loading ? <ActivityIndicator color={colors.link} style={styles.loading} /> : null}
+        {loading && !calendars.length ? <CalendarSkeleton /> : null}
         {error ? (
           <Pressable
             accessibilityRole="button"
@@ -127,6 +136,7 @@ export function CalendarScreen() {
             calendar={calendar}
             days={daysByMonth[index] ?? []}
             key={calendar.month}
+            cycle={cycleRange}
             onPressDay={pressDay}
             selectedDate={selectedKey}
             token={token}
@@ -137,9 +147,11 @@ export function CalendarScreen() {
       {!loading && !error ? (
         <AnimatedPressable
           accessibilityHint="Mở dòng thời gian tại ngày này"
-          accessibilityLabel={`${formatSelectedDate(selectedKey ?? undefined)}, ${
-            selected?.count ? `${selected.count} khoản` : 'chưa có khoản chi'
-          }, tổng ${formatMoney(selected?.totalMinor ?? '0', currency)}`}
+          accessibilityLabel={spokenAmounts(
+            `${formatSelectedDate(selectedKey ?? undefined)}, ${
+              selected?.count ? `${selected.count} khoản` : 'chưa có khoản chi'
+            }, tổng ${format(selected?.totalMinor ?? '0', currency)}`,
+          )}
           accessibilityRole="button"
           disabled={!selectedKey}
           onPress={() => selectedKey && openTimeline(selectedKey)}
@@ -161,9 +173,7 @@ export function CalendarScreen() {
               <Text style={styles.summaryLink}>Xem dòng thời gian</Text>
             </Text>
           </View>
-          <Text style={styles.summaryAmount}>
-            {formatMoney(selected?.totalMinor ?? '0', currency)}
-          </Text>
+          <Text style={styles.summaryAmount}>{format(selected?.totalMinor ?? '0', currency)}</Text>
           <Feather color={colors.link} name="chevron-right" size={18} />
         </AnimatedPressable>
       ) : null}
@@ -173,25 +183,41 @@ export function CalendarScreen() {
 
 function MonthBoard({
   calendar,
+  cycle,
   days,
   onPressDay,
   selectedDate,
   token,
 }: {
   calendar: Calendar
+  cycle: Pick<BudgetCycle, 'startDate' | 'endDate'> | null
   days: Day[]
   onPressDay: (day: Day) => void
   selectedDate: string | null
   token: string | null
 }) {
+  const { format } = useMoneyVisibility()
   const [year, monthNumber] = calendar.month.split('-').map(Number)
+  const inCycle = (date: string | null | undefined) =>
+    Boolean(cycle && date && date >= cycle.startDate && date <= cycle.endDate)
+  const showsCycle = days.some((day) => inCycle(day.date))
   return (
     <View style={styles.monthBoard}>
       <View style={styles.monthHeader}>
-        <Text style={styles.month}>
-          Tháng {monthNumber}, {year}
+        <View>
+          <Text style={styles.month}>
+            Tháng {monthNumber}, {year}
+          </Text>
+          {showsCycle && cycle ? (
+            <Text style={styles.cycleNote}>Kỳ ngân sách {cycleSpan(cycle)}</Text>
+          ) : null}
+        </View>
+        <Text
+          accessibilityLabel={spokenAmounts(format(calendar.totalMinor, calendar.currency))}
+          style={styles.monthTotal}
+        >
+          {format(calendar.totalMinor, calendar.currency)}
         </Text>
-        <Text style={styles.monthTotal}>{formatMoney(calendar.totalMinor, calendar.currency)}</Text>
       </View>
       <View style={styles.days}>
         {chunkWeeks(days).map((week, weekIndex) => (
@@ -199,6 +225,7 @@ function MonthBoard({
             {week.map((day, dayIndex) => (
               <MomentCell
                 data={day}
+                inCycle={inCycle(day.date)}
                 key={day.date ?? `${calendar.month}-blank-${weekIndex}-${dayIndex}`}
                 onPress={() => onPressDay(day)}
                 selected={day.date === selectedDate}
@@ -214,11 +241,13 @@ function MonthBoard({
 
 function MomentCell({
   data,
+  inCycle,
   onPress,
   selected,
   token,
 }: {
   data: Day
+  inCycle: boolean
   onPress: () => void
   selected: boolean
   token: string | null
@@ -246,7 +275,13 @@ function MomentCell({
       disabled={!isSelectable}
       onPress={onPress}
       pressedScale={isSelectable ? 0.94 : 1}
-      style={[styles.dayCell, data.future && styles.futureDay, selected && styles.selectedDay]}
+      style={[
+        styles.dayCell,
+        data.future && styles.futureDay,
+        // The cycle tint wins over the future fill; the future opacity still fades days to come.
+        inCycle && styles.cycleDay,
+        selected && styles.selectedDay,
+      ]}
     >
       {data.photos ? <PhotoStack photos={data.photos} token={token} /> : null}
       {isSelectable && !hasExpense ? (
@@ -354,6 +389,27 @@ function PhotoStack({
   )
 }
 
+/** A month board's shape while the calendar loads. */
+function CalendarSkeleton() {
+  return (
+    <SkeletonGroup label="Đang tải lịch" style={styles.monthBoard}>
+      <View style={styles.monthHeader}>
+        <Skeleton height={20} width={130} />
+        <Skeleton height={20} width={70} />
+      </View>
+      <View style={styles.days}>
+        {Array.from({ length: 5 }, (_, week) => (
+          <View key={week} style={styles.week}>
+            {Array.from({ length: 7 }, (_, day) => (
+              <Skeleton height="auto" key={day} style={styles.dayCell} width="auto" />
+            ))}
+          </View>
+        ))}
+      </View>
+    </SkeletonGroup>
+  )
+}
+
 function chunkWeeks(days: Day[]) {
   return Array.from({ length: Math.ceil(days.length / 7) }, (_, index) =>
     days.slice(index * 7, index * 7 + 7),
@@ -369,6 +425,8 @@ function formatSelectedDate(date?: string) {
 }
 
 const styles = StyleSheet.create({
+  cycleDay: { backgroundColor: 'rgba(207, 224, 200, 0.45)', borderRadius: 10 },
+  cycleNote: { color: colors.textSecondary, fontFamily: fonts.medium, fontSize: 12 },
   dayCell: { aspectRatio: 0.92, flex: 1, minWidth: 0, position: 'relative' },
   days: { gap: 6, paddingBottom: 12, paddingHorizontal: 12, paddingTop: 10 },
   emptyDayDot: {
@@ -408,7 +466,6 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   futureDay: { backgroundColor: '#E9E2D7', borderRadius: 10, opacity: 0.72 },
-  loading: { marginTop: 40 },
   month: { color: colors.text, fontFamily: fonts.semibold, fontSize: 16 },
   monthBoard: {
     alignSelf: 'center',
@@ -514,3 +571,12 @@ const styles = StyleSheet.create({
   summaryPhotos: { height: 36, position: 'relative', width: 52 },
   week: { flexDirection: 'row', gap: 5 },
 })
+
+/** `27/11 – 26/12`. */
+function cycleSpan(cycle: Pick<BudgetCycle, 'startDate' | 'endDate'>) {
+  const short = (date: string) => {
+    const [, month, day] = date.split('-').map(Number)
+    return `${day}/${month}`
+  }
+  return `${short(cycle.startDate)} – ${short(cycle.endDate)}`
+}
