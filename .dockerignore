@@ -16,11 +16,18 @@ data/sample/object-storage/*
 data/sample/object-storage/media/*
 !data/sample/object-storage/media/sample/
 
+# Firebase client configuration for Expo development builds.
+apps/expo/google-services.json
+apps/expo/GoogleService-Info.plist
+apps/android/app/google-services.json
+
 # Native Android build state and machine-local configuration.
 apps/android/.gradle
 apps/android/.kotlin
 apps/android/**/build
 apps/android/local.properties
-apps/android/app/google-services.json
 **/*.jks
 **/*.keystore
+
+# Service account keys are mounted at runtime, never sent as build context.
+keys/
