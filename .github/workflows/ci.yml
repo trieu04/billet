@@ -21,6 +21,7 @@ jobs:
       server: ${{ steps.filter.outputs.server }}
       web: ${{ steps.filter.outputs.web }}
       expo: ${{ steps.filter.outputs.expo }}
+      android: ${{ steps.filter.outputs.android }}
     steps:
       - uses: actions/checkout@v4
       - id: filter
@@ -48,6 +49,9 @@ jobs:
               - 'apps/web/**'
             expo:
               - 'apps/expo/**'
+            android:
+              - 'apps/android/**'
+              - 'apps/expo/features/suggestion/test-vectors.json'
 
   validate-common:
     name: Validate shared repository
@@ -143,3 +147,20 @@ jobs:
       - run: pnpm build
         env:
           EXPO_PUBLIC_BILLET_API_BASE_URL: http://localhost:6701/api/v1
+
+  validate-android:
+    name: Validate Android
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+      - run: ./gradlew testDebugUnitTest lintDebug assembleDebug
