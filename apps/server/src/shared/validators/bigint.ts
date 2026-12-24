@@ -1,4 +1,4 @@
-import { ValidateBy } from 'class-validator'
+import { ValidateBy, type ValidationOptions } from 'class-validator'
 
 const POSTGRES_BIGINT_MAX = 9_223_372_036_854_775_807n
 
@@ -11,12 +11,15 @@ export function isPositiveBigint(value: unknown): value is string {
   )
 }
 
-export function IsPositiveBigint(): PropertyDecorator {
-  return ValidateBy({
-    name: 'isPositiveBigint',
-    validator: {
-      validate: isPositiveBigint,
-      defaultMessage: () => '$property must be a positive bigint string',
+export function IsPositiveBigint(options?: ValidationOptions): PropertyDecorator {
+  return ValidateBy(
+    {
+      name: 'isPositiveBigint',
+      validator: {
+        validate: isPositiveBigint,
+        defaultMessage: () => '$property must be a positive bigint string',
+      },
     },
-  })
+    options,
+  )
 }

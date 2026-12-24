@@ -84,6 +84,32 @@ export class UpdateSettingsDto {
   @Min(1)
   @Max(28)
   budgetCycleStartDay?: number
+  @ApiPropertyOptional({ description: 'Send push alerts at 80% and 100% of a budget limit.' })
+  @IsOptional()
+  @IsBoolean()
+  budgetAlertsEnabled?: boolean
+  @ApiPropertyOptional({ description: 'Send weekly and per-cycle spending summaries.' })
+  @IsOptional()
+  @IsBoolean()
+  summaryEnabled?: boolean
+  @ApiPropertyOptional({ description: 'Leave amounts out of push notification text.' })
+  @IsOptional()
+  @IsBoolean()
+  notificationAmountsHidden?: boolean
+  @ApiPropertyOptional({
+    description:
+      'Mark the first-run introduction as finished (true) or show it again (false). The server records the time.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  introCompleted?: boolean
+  @ApiPropertyOptional({
+    description:
+      'Hide the "Bắt đầu với Billet" checklist (true) or show it again (false). The server records the time.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  checklistDismissed?: boolean
 }
 
 export class UpdateProfileDto {
@@ -128,6 +154,13 @@ export class UserSettingsResponseDto {
   @ApiProperty({ default: true }) ruleLearningEnabled: boolean
   @ApiProperty({ default: false }) suggestionLocationEnabled: boolean
   @ApiProperty({ default: 1, minimum: 1, maximum: 28 }) budgetCycleStartDay: number
+  @ApiProperty({ default: true }) budgetAlertsEnabled: boolean
+  @ApiProperty({ default: false }) summaryEnabled: boolean
+  @ApiProperty({ default: false }) notificationAmountsHidden: boolean
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  introCompletedAt: string | null
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  checklistDismissedAt: string | null
 }
 export class ProfileResponseDto extends UserResponseDto {
   @ApiProperty({ type: UserSettingsResponseDto }) settings: UserSettingsResponseDto

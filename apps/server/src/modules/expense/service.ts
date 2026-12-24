@@ -1,7 +1,12 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common'
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common'
 import { InjectRepository } from '@nestjs/typeorm'
 import { createHash } from 'node:crypto'
-import { DataSource, Repository } from 'typeorm'
+import { DataSource, Repository, type SelectQueryBuilder } from 'typeorm'
 import { CategoryService } from '../category/service'
 import { MediaService } from '../media/service'
 import { RealtimeService } from '../realtime/services/realtime.service'
@@ -9,11 +14,23 @@ import {
   ExpenseSuggestionLinkService,
   type ExpenseSuggestionInput,
 } from '../recognition/services/expense-link.service'
+import { BudgetAlertService } from '../budget/alert.service'
 import { LearnerService, type ExpenseLearningSignal } from '../recognition/services/learner.service'
-import type { CreateExpenseDto, ExpenseQueryDto, ExpenseResponseDto, UpdateExpenseDto } from './dto'
+import {
+  MAP_POINT_LIMIT,
+  type CreateExpenseDto,
+  type ExpenseMapQueryDto,
+  type ExpenseMapResponseDto,
+  type ExpensePlaceDto,
+  type ExpensePlacesQueryDto,
+  type ExpenseQueryDto,
+  type ExpenseResponseDto,
+  type UpdateExpenseDto,
+} from './dto'
 import { ExpenseEntity, ExpenseSource } from './entities/expense.entity'
 import type { FieldOutcomeCount, InferenceOutcomeFilter, LinkedExpenseFields } from './interface'
 import { buildCalendarHistory, type CalendarAggregateRow } from './calendar'
+import { expenseSearchKey, placeKeyOf, searchTerms } from './search'
 
 interface Cursor {
   occurredAt: string
@@ -28,6 +45,7 @@ export class ExpenseService {
     private readonly realtime: RealtimeService,
     private readonly suggestionLinks: ExpenseSuggestionLinkService,
     private readonly learner: LearnerService,
+    private readonly budgetAlerts: BudgetAlertService,
     private readonly dataSource: DataSource,
   ) {}
 
@@ -58,6 +76,11 @@ export class ExpenseService {
       caption: clean(input.caption),
       merchant: clean(input.merchant),
       location: clean(input.location),
+      searchKey: expenseSearchKey({
+        caption: clean(input.caption),
+        merchant: clean(input.merchant),
+        location: clean(input.location),
+      }),
       latitude: input.latitude ?? null,
       longitude: input.longitude ?? null,
       inferenceId: suggestion.inferenceId ?? null,
@@ -80,6 +103,7 @@ export class ExpenseService {
     }
     await this.changed(userId, saved.id)
     await this.learner.afterExpenseChange(userId, null, learningSignal(saved))
+    await this.budgetAlerts.afterExpenseSaved(userId, alertSignal(saved))
     return this.toResponse(saved)
   }
 
@@ -88,15 +112,38 @@ export class ExpenseService {
   }
 
   async list(userId: string, query: ExpenseQueryDto) {
-    const qb = this.expenses
-      .createQueryBuilder('e')
-      .where('e.userId = :userId', { userId })
-      .orderBy('e.occurredAt', 'DESC')
-      .addOrderBy('e.id', 'DESC')
-      .take(query.limit + 1)
-    if (query.from) qb.andWhere('e.occurredAt >= :from', { from: query.from })
-    if (query.to) qb.andWhere('e.occurredAt < :to', { to: query.to })
-    if (query.currency) qb.andWhere('e.currency = :currency', { currency: query.currency })
+    if (
+      query.minAmountMinor !== undefined &&
+      query.maxAmountMinor !== undefined &&
+      BigInt(query.minAmountMinor) > BigInt(query.maxAmountMinor)
+    )
+      throw new BadRequestException('minAmountMinor must not exceed maxAmountMinor')
+    const placeMerchants = query.merchantKey
+      ? await this.merchantsForPlace(userId, query.merchantKey)
+      : []
+    const filter = (qb: SelectQueryBuilder<ExpenseEntity>) =>
+      applyListFilters(qb, userId, query, placeMerchants)
+
+    const totals = (
+      await filter(
+        this.expenses
+          .createQueryBuilder('e')
+          .select('e.currency', 'currency')
+          .addSelect('sum(e.amountMinor)::text', 'total')
+          .addSelect('count(*)::text', 'count')
+          .groupBy('e.currency')
+          .orderBy('e.currency'),
+      ).getRawMany<{ currency: string; total: string; count: string }>()
+    ).map((row) => ({ currency: row.currency, totalMinor: row.total, count: Number(row.count) }))
+    if (query.limit === 0) return { data: [], nextCursor: null, totals }
+
+    const qb = filter(
+      this.expenses
+        .createQueryBuilder('e')
+        .orderBy('e.occurredAt', 'DESC')
+        .addOrderBy('e.id', 'DESC')
+        .take(query.limit + 1),
+    )
     const cursor = decodeCursor(query.cursor)
     if (cursor)
       qb.andWhere('(e.occurredAt, e.id) < (:cursorTime, :cursorId)', {
@@ -107,7 +154,6 @@ export class ExpenseService {
     const hasMore = rows.length > query.limit
     if (hasMore) rows.pop()
     const last = rows.at(-1)
-    const totals = await this.aggregate(userId, query.from, query.to, query.currency)
     return {
       data: rows.map((row) => this.toResponse(row)),
       nextCursor:
@@ -116,6 +162,116 @@ export class ExpenseService {
           : null,
       totals,
     }
+  }
+
+  /**
+   * Expenses with saved coordinates for the moments map (F8, BR-21): only what the user stored,
+   * never coordinates guessed from a place name.
+   */
+  async map(userId: string, query: ExpenseMapQueryDto): Promise<ExpenseMapResponseDto> {
+    const rows = await this.dataSource.query<
+      {
+        id: string
+        latitude: string
+        longitude: string
+        amount_minor: string
+        media_asset_id: string | null
+        category_id: string
+        merchant: string | null
+        occurred_at: Date
+      }[]
+    >(
+      `SELECT id::text, latitude::text, longitude::text, amount_minor::text,
+        media_asset_id::text, category_id::text, merchant, occurred_at
+       FROM expenses
+       WHERE user_id = $1 AND currency = $2 AND deleted_at IS NULL
+         AND occurred_at >= $3 AND occurred_at < $4
+         AND latitude IS NOT NULL AND longitude IS NOT NULL
+       ORDER BY occurred_at DESC, id DESC
+       LIMIT $5`,
+      [userId, query.currency, query.from, query.to, MAP_POINT_LIMIT + 1],
+    )
+    return {
+      points: rows.slice(0, MAP_POINT_LIMIT).map((row) => ({
+        id: row.id,
+        latitude: row.latitude,
+        longitude: row.longitude,
+        amountMinor: row.amount_minor,
+        mediaAssetId: row.media_asset_id,
+        categoryId: row.category_id,
+        merchant: row.merchant,
+        occurredAt: new Date(row.occurred_at).toISOString(),
+      })),
+      truncated: rows.length > MAP_POINT_LIMIT,
+    }
+  }
+
+  /** Places the account spends at most often, grouped as {@link placeKeyOf} does. */
+  async places(userId: string, query: ExpensePlacesQueryDto): Promise<ExpensePlaceDto[]> {
+    const params: unknown[] = [userId, query.currency]
+    let range = ''
+    if (query.from) {
+      params.push(query.from)
+      range += ` AND occurred_at >= $${params.length}`
+    }
+    if (query.to) {
+      params.push(query.to)
+      range += ` AND occurred_at < $${params.length}`
+    }
+    const rows = await this.dataSource.query<
+      { merchant_key: string | null; merchant: string; count: number; total: string; last: Date }[]
+    >(
+      `SELECT merchant_key, merchant, count(*)::int AS count, sum(amount_minor)::text AS total,
+        max(occurred_at) AS last
+       FROM expenses
+       WHERE user_id = $1 AND currency = $2 AND deleted_at IS NULL AND merchant IS NOT NULL${range}
+       GROUP BY merchant_key, merchant`,
+      params,
+    )
+    const terms = searchTerms(query.q)
+    const groups = new Map<
+      string,
+      { count: number; total: bigint; last: Date; names: Map<string, number> }
+    >()
+    for (const row of rows) {
+      const key = placeKeyOf(row.merchant_key, row.merchant)
+      if (!key || !terms.every((term) => key.includes(term))) continue
+      const group = groups.get(key) ?? { count: 0, total: 0n, last: row.last, names: new Map() }
+      group.count += row.count
+      group.total += BigInt(row.total)
+      if (row.last > group.last) group.last = row.last
+      group.names.set(row.merchant, (group.names.get(row.merchant) ?? 0) + row.count)
+      groups.set(key, group)
+    }
+    return [...groups.entries()]
+      .map(([merchantKey, group]) => ({
+        merchantKey,
+        merchant: mostUsedName(group.names),
+        count: group.count,
+        totalMinor: group.total.toString(),
+        lastOccurredAt: group.last.toISOString(),
+      }))
+      .sort(
+        (a, b) =>
+          b.count - a.count ||
+          b.lastOccurredAt.localeCompare(a.lastOccurredAt) ||
+          a.merchantKey.localeCompare(b.merchantKey),
+      )
+      .slice(0, query.limit)
+  }
+
+  /**
+   * Merchant names typed without a learning key that normalize to `placeKey`. The search key
+   * contains the normalized merchant, so it narrows the scan first.
+   */
+  private async merchantsForPlace(userId: string, placeKey: string): Promise<string[]> {
+    const rows = await this.dataSource.query<{ merchant: string }[]>(
+      `SELECT DISTINCT merchant FROM expenses
+       WHERE user_id = $1 AND deleted_at IS NULL AND merchant_key IS NULL
+         AND merchant IS NOT NULL AND search_key LIKE $2`,
+      [userId, `%${escapeLike(placeKey)}%`],
+    )
+    return rows.map((row) => row.merchant).filter((name) => placeKeyOf(null, name) === placeKey)
   }
 
   /**
@@ -205,6 +361,7 @@ export class ExpenseService {
     if (input.occurredAt) expense.occurredAt = new Date(input.occurredAt)
     for (const key of ['caption', 'merchant', 'location'] as const)
       if (key in input) expense[key] = clean(input[key])
+    expense.searchKey = expenseSearchKey(expense)
     for (const key of [
       'inferenceId',
       'imageType',
@@ -230,6 +387,7 @@ export class ExpenseService {
         caption: expense.caption,
         merchant: expense.merchant,
         location: expense.location,
+        searchKey: expense.searchKey,
         latitude: expense.latitude,
         longitude: expense.longitude,
         fieldSources: expense.fieldSources,
@@ -252,6 +410,7 @@ export class ExpenseService {
     const saved = await this.findOwned(userId, id)
     await this.changed(userId, id)
     await this.learner.afterExpenseChange(userId, before, learningSignal(saved))
+    await this.budgetAlerts.afterExpenseSaved(userId, alertSignal(saved))
     return this.toResponse(saved)
   }
 
@@ -301,33 +460,6 @@ export class ExpenseService {
     return { months: buildCalendarHistory(rows, throughMonth, currency) }
   }
 
-  async aggregate(userId: string, from?: string, to?: string, currency?: string) {
-    const params: unknown[] = [userId]
-    let sql =
-      'SELECT currency, sum(amount_minor)::text total, count(*)::text count FROM expenses WHERE user_id=$1 AND deleted_at IS NULL'
-    if (from) {
-      params.push(from)
-      sql += ` AND occurred_at >= $${params.length}`
-    }
-    if (to) {
-      params.push(to)
-      sql += ` AND occurred_at < $${params.length}`
-    }
-    if (currency) {
-      params.push(currency)
-      sql += ` AND currency = $${params.length}`
-    }
-    sql += ' GROUP BY currency ORDER BY currency'
-    const rows = await this.dataSource.query<{ currency: string; total: string; count: string }[]>(
-      sql,
-      params,
-    )
-    return rows.map((row) => ({
-      currency: row.currency,
-      totalMinor: row.total,
-      count: Number(row.count),
-    }))
-  }
   private async findOwned(userId: string, id: string) {
     const row = await this.expenses.findOneBy({ id, userId })
     if (!row) throw new NotFoundException('Expense not found')
@@ -375,6 +507,63 @@ function suggestionInput(input: Partial<CreateExpenseDto>): ExpenseSuggestionInp
     fieldProvenance: input.fieldProvenance,
   }
 }
+/** Filters shared by the expense page and its totals, so both describe the same set. */
+function applyListFilters(
+  qb: SelectQueryBuilder<ExpenseEntity>,
+  userId: string,
+  query: ExpenseQueryDto,
+  placeMerchants: string[],
+): SelectQueryBuilder<ExpenseEntity> {
+  qb.where('e.userId = :userId', { userId })
+  if (query.from) qb.andWhere('e.occurredAt >= :from', { from: query.from })
+  if (query.to) qb.andWhere('e.occurredAt < :to', { to: query.to })
+  if (query.currency) qb.andWhere('e.currency = :currency', { currency: query.currency })
+  // Normalized terms hold only letters, digits and no LIKE wildcards.
+  searchTerms(query.q).forEach((term, index) =>
+    qb.andWhere(`e.searchKey LIKE :term${index}`, { [`term${index}`]: `%${term}%` }),
+  )
+  if (query.categoryId?.length)
+    qb.andWhere('e.categoryId IN (:...categoryIds)', { categoryIds: query.categoryId })
+  if (query.minAmountMinor !== undefined)
+    qb.andWhere('e.amountMinor >= :minAmount', { minAmount: query.minAmountMinor })
+  if (query.maxAmountMinor !== undefined)
+    qb.andWhere('e.amountMinor <= :maxAmount', { maxAmount: query.maxAmountMinor })
+  if (query.hasMedia !== undefined)
+    qb.andWhere(query.hasMedia ? 'e.mediaAssetId IS NOT NULL' : 'e.mediaAssetId IS NULL')
+  if (query.merchantKey !== undefined)
+    qb.andWhere(
+      placeMerchants.length
+        ? '(e.merchantKey = :placeKey OR (e.merchantKey IS NULL AND e.merchant IN (:...placeMerchants)))'
+        : 'e.merchantKey = :placeKey',
+      { placeKey: query.merchantKey, placeMerchants },
+    )
+  return qb
+}
+
+/** The name used most often for a place; ties keep the first seen. */
+function mostUsedName(names: Map<string, number>): string {
+  let best = ''
+  let bestCount = -1
+  for (const [name, count] of names)
+    if (count > bestCount) {
+      best = name
+      bestCount = count
+    }
+  return best
+}
+
+function escapeLike(value: string): string {
+  return value.replace(/[\\%_]/g, (char) => `\\${char}`)
+}
+
+function alertSignal(expense: ExpenseEntity) {
+  return {
+    currency: expense.currency,
+    occurredAt: expense.occurredAt,
+    categoryId: expense.categoryId,
+  }
+}
+
 /** Normalized learning features of a stored expense for the recognition learner. */
 function learningSignal(e: ExpenseEntity): ExpenseLearningSignal {
   return {

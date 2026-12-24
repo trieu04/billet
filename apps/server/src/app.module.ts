@@ -29,6 +29,7 @@ import { ExportModule } from './modules/export/module'
 import { MediaModule } from './modules/media/module'
 import { RecognitionModule } from './modules/recognition/module'
 import { ReminderModule } from './modules/reminder/module'
+import { SummaryModule } from './modules/summary/module'
 import { ReportModule } from './modules/report/module'
 import { UsersModule } from './modules/user/module'
 
@@ -65,6 +66,7 @@ import { UsersModule } from './modules/user/module'
     ReportModule,
     BudgetModule,
     ReminderModule,
+    SummaryModule,
     ExportModule,
     HealthModule,
     AdminModule,
