@@ -76,6 +76,18 @@ Run `pnpm prebuild` again after adding a native dependency, changing a config pl
 - Suggestions only appear when the server enables them (`EXPENSE_DECISION_PROVIDER` other than `disabled` for the Decision API) and the account settings allow them (Profile → “Gợi ý tự động”). Manual entry always works.
 - Location is used only when the user turns on “Dùng vị trí” and has already granted Billet foreground location permission; Billet never asks for permission just to make a suggestion.
 
+### Test push notifications
+
+Push uses Firebase Cloud Messaging on both platforms: `@react-native-firebase/messaging` gets the FCM token and `expo-notifications` handles permission, foreground display and the "Chụp ngay" reminder action. Push is built in only when Firebase client configuration is present; without it the app builds and runs with push disabled (Expo Go and web always have it disabled).
+
+1. From the Firebase console of the Billet project, download `google-services.json` (Android, package `vn.devt.billet`) and `GoogleService-Info.plist` (iOS, bundle `vn.devt.billet`) into `apps/expo/`. Both are ignored by Git and Docker; EAS builds read them from the file environment variables `GOOGLE_SERVICES_JSON` and `GOOGLE_SERVICE_INFO_PLIST` instead.
+2. For iOS delivery, upload an APNs authentication key (`.p8`) in Firebase → Project settings → Cloud Messaging.
+3. On the server, set `FCM_ENABLED=true` and `FCM_SERVICE_ACCOUNT_FILE` to the Firebase Admin service-account JSON (for Docker, mount `keys/` at `/keys`).
+4. Run `pnpm prebuild`, then build the development client (`pnpm run:android`, or Xcode/`xcodebuild` with your team for a physical iPhone). iOS uses dynamic frameworks because React Native Firebase resolves the Firebase SDK through Swift Package Manager.
+5. Turn on Settings → Nhắc ghi chép → Nhắc mỗi ngày: the app asks for notification permission at that moment and registers the device with `POST /notifications/devices`. Logging out unregisters it.
+
+A physical Android device reaches Metro and a Mac-hosted API through `adb reverse tcp:6703 tcp:6703` and `adb reverse tcp:6701 tcp:6701`. A development client relaunches through its launcher, so a notification tapped while the app is fully closed opens the journal instead of its route; check that case with a release build (`pnpm run:android --variant release`).
+
 ### Test Expo share intake
 
 Share intake requires the generated development client; Expo Go and the web export intentionally disable the native adapter. The config plugin generates the iOS Share Extension with App Group `group.vn.devt.billet`, bundle ID `vn.devt.billet.share-extension`, and the Android single-image `ACTION_SEND` filter with `MainActivity.launchMode=singleTask`. Enable the same App Group for both iOS identifiers in Apple Developer before signing a device or release build.

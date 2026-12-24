@@ -55,13 +55,15 @@ Giá trị `EXPO_PUBLIC_*` không bí mật được khai báo trong `eas.json`.
 1. Cài CLI: `npm install --global eas-cli`, rồi `eas login`.
 2. Trong `apps/expo`, chạy `eas init` để tạo project. Vì config là `app.config.js`, EAS in ra `extra.eas.projectId` (và `owner`) cần thêm thủ công vào `app.json`; commit thay đổi đó.
 3. Tạo biến môi trường Google OAuth cho `preview` và `production` (`eas env:create --environment production --visibility plaintext ...`).
+4. Tạo biến kiểu file cho cấu hình Firebase của từng môi trường: `GOOGLE_SERVICES_JSON` (`google-services.json`) và `GOOGLE_SERVICE_INFO_PLIST` (`GoogleService-Info.plist`), ví dụ `eas env:create --environment production --type file --visibility secret --name GOOGLE_SERVICES_JSON --value ./google-services.json`. Thiếu hai biến này thì bản build không có push.
 
 ### Apple
 
 1. Đăng ký Apple Developer Program (tài khoản cá nhân hoặc tổ chức; tên người bán hiển thị trên App Store).
 2. Trong Certificates, Identifiers & Profiles: tạo App ID `vn.devt.billet` (bật **App Groups** và **Sign in with Apple**) và `vn.devt.billet.share-extension` (bật **App Groups**); gán cả hai vào App Group `group.vn.devt.billet`. EAS có thể tự tạo identifier khi build lần đầu, nhưng kiểm tra lại capability.
 3. Tạo app trong App Store Connect với bundle ID `vn.devt.billet`, rồi thêm `ascAppId` vào `submit.production.ios` trong `eas.json`. Tạo App Store Connect API key và lưu vào EAS credentials (`eas credentials`) để `eas submit` không cần đăng nhập Apple ID.
-4. Để EAS quản lý distribution certificate và provisioning profile cho cả app và Share Extension.
+4. Để EAS quản lý distribution certificate và provisioning profile cho cả app và Share Extension. App ID `vn.devt.billet` cần thêm capability **Push Notifications**.
+5. Tạo APNs authentication key (`.p8`) trong Keys và upload vào Firebase → Project settings → Cloud Messaging, nếu không push trên iOS không tới.
 
 ### Google Play
 
@@ -75,6 +77,7 @@ Giá trị `EXPO_PUBLIC_*` không bí mật được khai báo trong `eas.json`.
 
 - `https://billet.devt.vn/api/v1/health` phải trả `200` trước khi build: app không có chế độ offline cho đăng nhập lần đầu và reviewer sẽ từ chối nếu không đăng nhập được.
 - `AUTH_APPLE_OIDC_CLIENT_IDS` chứa `vn.devt.billet`; `AUTH_GOOGLE_OIDC_CLIENT_IDS` chứa các Google client ID dùng trong app.
+- `FCM_ENABLED=true` và `FCM_SERVICE_ACCOUNT_FILE` trỏ tới service account Firebase Admin của project Billet (mount từ ngoài image, không commit).
 - Tạo tài khoản demo trên production cho App Review và Google Play (không dùng tài khoản seed `devt` của môi trường local) và nạp sẵn vài khoản chi có ảnh.
 
 ## Hồ sơ trên store
@@ -94,6 +97,7 @@ Giá trị `EXPO_PUBLIC_*` không bí mật được khai báo trong `eas.json`.
 | Thư viện ảnh            | Chọn ảnh biên lai (Android dùng Photo Picker, không xin `READ_MEDIA_IMAGES`) |
 | Vị trí khi đang dùng    | Điền nơi chi tiêu khi người dùng bật “Dùng vị trí”                           |
 | Face ID / sinh trắc học | Khóa nhật ký chi tiêu                                                        |
+| Thông báo               | Nhắc ghi chép hằng ngày; chỉ xin khi người dùng bật nhắc                     |
 
 `RECORD_AUDIO` và `SYSTEM_ALERT_WINDOW` bị chặn trên Android; app không dùng vị trí nền.
 
