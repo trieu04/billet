@@ -33,4 +33,56 @@ describe('PushNotificationsService', () => {
       { active: false },
     )
   })
+
+  it('sends to the app channel and adds the iOS category for action buttons', async () => {
+    const sendEachForMulticast = jest.fn().mockResolvedValue({
+      responses: [
+        { success: true },
+        { success: false, error: { code: 'messaging/registration-token-not-registered' } },
+      ],
+    })
+    const active = {
+      ...devices,
+      findBy: jest.fn().mockResolvedValue([
+        { id: '1', token: 'a' },
+        { id: '2', token: 'b' },
+      ]),
+    }
+    const sender = new PushNotificationsService(active as unknown as Repository<PushDeviceEntity>, {
+      enabled: false,
+      serviceAccountFile: '',
+    })
+    Object.assign(sender, { messaging: { sendEachForMulticast } })
+
+    await sender.sendToUser('1', {
+      title: 'Ghi lại hôm nay',
+      body: 'Chụp một khoảnh khắc nhé',
+      data: { type: 'journal.reminder', route: '/capture' },
+      category: 'journal-reminder',
+    })
+
+    expect(active.findBy).toHaveBeenCalledWith({ userId: '1', active: true })
+    expect(sendEachForMulticast).toHaveBeenCalledWith({
+      tokens: ['a', 'b'],
+      notification: { title: 'Ghi lại hôm nay', body: 'Chụp một khoảnh khắc nhé' },
+      data: { type: 'journal.reminder', route: '/capture' },
+      android: { priority: 'high', notification: { channelId: 'default' } },
+      apns: { payload: { aps: { category: 'journal-reminder' } } },
+    })
+    expect(active.update).toHaveBeenCalledWith({ id: expect.anything() }, { active: false })
+  })
+
+  it('omits the iOS category when the message has none', async () => {
+    const sendEachForMulticast = jest.fn().mockResolvedValue({ responses: [{ success: true }] })
+    const active = { ...devices, findBy: jest.fn().mockResolvedValue([{ id: '1', token: 'a' }]) }
+    const sender = new PushNotificationsService(active as unknown as Repository<PushDeviceEntity>, {
+      enabled: false,
+      serviceAccountFile: '',
+    })
+    Object.assign(sender, { messaging: { sendEachForMulticast } })
+
+    await sender.sendToUser('1', { title: 't', body: 'b' })
+
+    expect(sendEachForMulticast.mock.calls[0]?.[0]).not.toHaveProperty('apns')
+  })
 })

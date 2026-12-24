@@ -1,8 +1,9 @@
-import { Body, Controller, Delete, Get, Put, Query, UseGuards } from '@nestjs/common'
+import { Body, Controller, Delete, Get, Param, Put, Query, UseGuards } from '@nestjs/common'
 import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger'
 import { CurrentUser } from '../auth/decorators/current-user.decorator'
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard'
 import type { AuthUser } from '../auth/interface'
+import { ParseBigIntPipe } from '../../shared/pipes/parse-bigint.pipe'
 import { BudgetCycleQueryDto, BudgetOverviewResponseDto, BudgetQueryDto, SetBudgetDto } from './dto'
 import { BudgetService } from './service'
 
@@ -33,6 +34,36 @@ export class BudgetController {
   @ApiOkResponse({ type: BudgetOverviewResponseDto })
   clear(@CurrentUser() u: AuthUser, @Query() q: BudgetCycleQueryDto) {
     return this.budgets.clear(u.id, q.month, q.currency)
+  }
+
+  @Put('categories/:categoryId')
+  @ApiOperation({
+    summary: 'Set a recurring category limit',
+    description:
+      'Sets a limit for one of the account or system categories from the supplied budget cycle on. Category limits are independent of the total budget and may add up to more than it.',
+  })
+  @ApiOkResponse({ type: BudgetOverviewResponseDto })
+  setCategory(
+    @CurrentUser() u: AuthUser,
+    @Param('categoryId', ParseBigIntPipe) categoryId: string,
+    @Body() b: SetBudgetDto,
+  ) {
+    return this.budgets.setCategory(u.id, categoryId, b.month, b.currency, b.limitMinor)
+  }
+
+  @Delete('categories/:categoryId')
+  @ApiOperation({
+    summary: 'Remove a recurring category limit',
+    description:
+      'Removes the category limit from the supplied budget cycle on. Earlier cycles keep their limits.',
+  })
+  @ApiOkResponse({ type: BudgetOverviewResponseDto })
+  clearCategory(
+    @CurrentUser() u: AuthUser,
+    @Param('categoryId', ParseBigIntPipe) categoryId: string,
+    @Query() q: BudgetCycleQueryDto,
+  ) {
+    return this.budgets.clearCategory(u.id, categoryId, q.month, q.currency)
   }
 
   @Get()

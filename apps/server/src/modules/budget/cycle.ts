@@ -91,6 +91,18 @@ export function startOfLocalDay(localDate: string, timeZone: string) {
 }
 
 /**
+ * The instant `localDate` reads `hour`:00 in `timeZone`. When that wall time falls in a DST gap,
+ * this is the instant one offset step later.
+ */
+export function localTimeOn(localDate: string, hour: number, timeZone: string) {
+  const { year, month, day } = parseLocalDate(localDate)
+  const wall = Date.UTC(year, month - 1, day, hour)
+  let instant = wall - offsetMs(wall, timeZone)
+  instant = wall - offsetMs(instant, timeZone)
+  return new Date(instant)
+}
+
+/**
  * Daily allowance for the cycle in progress (BR-16). It is fixed for the day: it depends only
  * on spending before today, so saving more today never lowers it.
  */

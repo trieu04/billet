@@ -26,6 +26,8 @@ describe('Budgets (e2e)', () => {
     overview: jest.fn().mockResolvedValue(overview),
     set: jest.fn().mockResolvedValue(overview),
     clear: jest.fn().mockResolvedValue(overview),
+    setCategory: jest.fn().mockResolvedValue(overview),
+    clearCategory: jest.fn().mockResolvedValue(overview),
   }
 
   beforeAll(async () => {
@@ -92,6 +94,36 @@ describe('Budgets (e2e)', () => {
     },
   )
 
+  it('sets a recurring category limit', async () => {
+    await request(app.getHttpServer())
+      .put('/api/v1/budgets/categories/3')
+      .send({ month: '2026-12', currency: 'VND', limitMinor: '3000000' })
+      .expect(200, overview)
+    expect(budgets.setCategory).toHaveBeenCalledWith('101', '3', '2026-12', 'VND', '3000000')
+  })
+
+  it('removes a category limit from a cycle on', async () => {
+    await request(app.getHttpServer())
+      .delete('/api/v1/budgets/categories/3?month=2027-01&currency=VND')
+      .expect(200, overview)
+    expect(budgets.clearCategory).toHaveBeenCalledWith('101', '3', '2027-01', 'VND')
+  })
+
+  it.each([
+    [
+      'put',
+      '/api/v1/budgets/categories/abc',
+      { month: '2026-12', currency: 'VND', limitMinor: '1' },
+    ],
+    ['put', '/api/v1/budgets/categories/0', { month: '2026-12', currency: 'VND', limitMinor: '1' }],
+    ['put', '/api/v1/budgets/categories/3', { month: '2026-12', currency: 'VND', limitMinor: '0' }],
+    ['delete', '/api/v1/budgets/categories/3?currency=VND', undefined],
+  ] as const)('rejects %s %s', async (method, path, body) => {
+    await request(app.getHttpServer())[method](path).send(body).expect(400)
+    expect(budgets.setCategory).not.toHaveBeenCalled()
+    expect(budgets.clearCategory).not.toHaveBeenCalled()
+  })
+
   it('documents the overview response for every budget operation', () => {
     const document = SwaggerModule.createDocument(app, new DocumentBuilder().build())
     const path = document.paths['/api/v1/budgets']
@@ -103,6 +135,18 @@ describe('Budgets (e2e)', () => {
           },
         },
       })
+    const categoryPath = document.paths['/api/v1/budgets/categories/{categoryId}']
+    for (const operation of [categoryPath?.put, categoryPath?.delete])
+      expect(operation?.responses?.['200']).toMatchObject({
+        content: {
+          'application/json': {
+            schema: { $ref: expect.stringContaining('BudgetOverviewResponseDto') },
+          },
+        },
+      })
+    expect(document.components?.schemas?.BudgetOverviewResponseDto).toMatchObject({
+      properties: { categories: { type: 'array' } },
+    })
     expect(document.components?.schemas?.BudgetTodayDto).toMatchObject({
       properties: { state: { enum: ['within', 'near', 'over'], nullable: true } },
     })

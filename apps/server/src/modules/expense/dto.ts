@@ -1,6 +1,9 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger'
-import { Type } from 'class-transformer'
+import { Transform, Type } from 'class-transformer'
 import {
+  ArrayMaxSize,
+  IsArray,
+  IsBoolean,
   IsDateString,
   IsInt,
   IsObject,
@@ -12,6 +15,7 @@ import {
   Min,
   ValidateIf,
 } from 'class-validator'
+import { IsPositiveBigint } from '../../shared/validators/bigint'
 
 const nullable = () => ValidateIf((_object, value) => value !== undefined && value !== null)
 
@@ -120,12 +124,86 @@ export class UpdateExpenseDto extends PartialType(CreateExpenseDto) {
   @ApiProperty() @Type(() => Number) @IsInt() @Min(1) version: number
   @IsOptional() idempotencyKey?: never
 }
+const AMOUNT_FILTER = /^(0|[1-9]\d{0,17})$/
+
+/** `?flag=true|false` as a boolean; anything else stays a string and fails validation. */
+const toBoolean = ({ value }: { value: unknown }) =>
+  value === 'true' ? true : value === 'false' ? false : value
+
+/** A query parameter that may repeat (`?categoryId=1&categoryId=2`) as an array. */
+const toArray = ({ value }: { value: unknown }) =>
+  value === undefined ? undefined : Array.isArray(value) ? value : [value]
+
 export class ExpenseQueryDto {
   @ApiPropertyOptional() @IsOptional() @IsDateString() from?: string
   @ApiPropertyOptional() @IsOptional() @IsDateString() to?: string
   @ApiPropertyOptional() @IsOptional() @Matches(/^[A-Z]{3}$/) currency?: string
   @ApiPropertyOptional() @IsOptional() @IsString() cursor?: string
-  @ApiPropertyOptional({ default: 20 })
+  @ApiPropertyOptional({
+    default: 20,
+    minimum: 0,
+    maximum: 100,
+    description: 'Page size. `0` returns only the totals of the filtered expenses.',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(100)
+  limit = 20
+  @ApiPropertyOptional({
+    maxLength: 100,
+    example: 'pho',
+    description:
+      'Words to find in the caption, merchant and location, ignoring accents and case. Every word must match.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  q?: string
+  @ApiPropertyOptional({
+    type: [String],
+    description: 'Repeat to match any of several categories: `categoryId=1&categoryId=4`.',
+  })
+  @IsOptional()
+  @Transform(toArray)
+  @IsArray()
+  @ArrayMaxSize(50)
+  @IsPositiveBigint({ each: true })
+  categoryId?: string[]
+  @ApiPropertyOptional({ type: String, pattern: '^\\d+$', description: 'Inclusive lower bound.' })
+  @IsOptional()
+  @Matches(AMOUNT_FILTER)
+  minAmountMinor?: string
+  @ApiPropertyOptional({ type: String, pattern: '^\\d+$', description: 'Inclusive upper bound.' })
+  @IsOptional()
+  @Matches(AMOUNT_FILTER)
+  maxAmountMinor?: string
+  @ApiPropertyOptional({ description: '`true` for expenses with a photo, `false` for without.' })
+  @IsOptional()
+  @Transform(toBoolean)
+  @IsBoolean()
+  hasMedia?: boolean
+  @ApiPropertyOptional({
+    maxLength: 160,
+    description: 'A place from `GET /expenses/places`.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  merchantKey?: string
+}
+
+export class ExpensePlacesQueryDto {
+  @ApiPropertyOptional() @IsOptional() @IsDateString() from?: string
+  @ApiPropertyOptional() @IsOptional() @IsDateString() to?: string
+  @ApiProperty({ example: 'VND' }) @Matches(/^[A-Z]{3}$/) currency: string
+  @ApiPropertyOptional({ maxLength: 100, description: 'Words to find in the place name.' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  q?: string
+  @ApiPropertyOptional({ default: 20, minimum: 1, maximum: 100 })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
@@ -133,6 +211,48 @@ export class ExpenseQueryDto {
   @Max(100)
   limit = 20
 }
+
+export class ExpensePlaceDto {
+  @ApiProperty({ example: 'pho thin', description: 'Pass as `merchantKey` to filter expenses.' })
+  merchantKey: string
+  @ApiProperty({ example: 'Phở Thìn', description: 'The name used most often for this place.' })
+  merchant: string
+  @ApiProperty({ example: 6 }) count: number
+  @ApiProperty({ type: String, pattern: '^\\d+$' }) totalMinor: string
+  @ApiProperty({ format: 'date-time' }) lastOccurredAt: string
+}
+
+export const MAP_POINT_LIMIT = 1000
+
+export class ExpenseMapQueryDto {
+  @ApiProperty({ example: '2026-11-30T17:00:00.000Z' }) @IsDateString() from: string
+  @ApiProperty({ example: '2026-12-31T17:00:00.000Z', description: 'Exclusive.' })
+  @IsDateString()
+  to: string
+  @ApiProperty({ example: 'VND' }) @Matches(/^[A-Z]{3}$/) currency: string
+}
+
+export class ExpenseMapPointDto {
+  @ApiProperty({ example: '42' }) id: string
+  @ApiProperty({ example: '21.028511' }) latitude: string
+  @ApiProperty({ example: '105.804817' }) longitude: string
+  @ApiProperty({ type: String, pattern: '^\\d+$' }) amountMinor: string
+  @ApiProperty({ type: String, nullable: true }) mediaAssetId: string | null
+  @ApiProperty({ example: '3' }) categoryId: string
+  @ApiProperty({ type: String, nullable: true }) merchant: string | null
+  @ApiProperty({ format: 'date-time' }) occurredAt: string
+}
+
+export class ExpenseMapResponseDto {
+  @ApiProperty({
+    type: [ExpenseMapPointDto],
+    description: `Expenses saved with coordinates, newest first, at most ${MAP_POINT_LIMIT}.`,
+  })
+  points: ExpenseMapPointDto[]
+  @ApiProperty({ description: 'True when more expenses with coordinates exist in the range.' })
+  truncated: boolean
+}
+
 export class CalendarQueryDto {
   @ApiProperty({ example: '2026-10' }) @Matches(/^\d{4}-(0[1-9]|1[0-2])$/) month: string
   @ApiProperty({ example: 'VND' }) @Matches(/^[A-Z]{3}$/) currency: string

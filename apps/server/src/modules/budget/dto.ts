@@ -59,6 +59,21 @@ export class BudgetTodayDto {
   state: 'within' | 'near' | 'over' | null
 }
 
+export class BudgetCategoryDto {
+  @ApiProperty({ example: '3' }) categoryId: string
+  @ApiProperty({
+    type: String,
+    pattern: '^[1-9]\\d*$',
+    description: 'Limit in effect for this cycle.',
+  })
+  limitMinor: string
+  @ApiProperty({ example: '2026-10', description: 'Cycle the limit in effect was set from.' })
+  effectiveFrom: string
+  @ApiProperty({ type: String, pattern: '^\\d+$' }) spentMinor: string
+  @ApiProperty({ type: String, description: 'Negative when spending is over the limit.' })
+  remainingMinor: string
+}
+
 export class BudgetOverviewResponseDto {
   @ApiProperty({ example: '2026-12', description: 'Budget cycle key.' }) month: string
   @ApiProperty({ example: 'VND' }) currency: string
@@ -81,4 +96,9 @@ export class BudgetOverviewResponseDto {
     description: 'Present only for the cycle in progress.',
   })
   today: BudgetTodayDto | null
+  @ApiProperty({
+    type: [BudgetCategoryDto],
+    description: 'Categories with a limit in effect for this cycle, with their spending.',
+  })
+  categories: BudgetCategoryDto[]
 }
