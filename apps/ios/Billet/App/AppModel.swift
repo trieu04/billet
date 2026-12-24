@@ -14,6 +14,7 @@ final class AppModel {
     let capture: CaptureFlow
     let push: PushNotifications
     let lock = AppLock()
+    let lockCover = LockCover()
     let appearance = AppearanceController()
     /// A tapped notification waits here until someone is signed in and the app is unlocked.
     private var pendingRoute: NotificationRoute?
@@ -41,6 +42,7 @@ final class AppModel {
             guard let self else { return }
             capture.reset()
             router.reset()
+            push.signedOut()
             arrivals.clear()
             suggestions.clear()
             categories.clear()
@@ -64,7 +66,7 @@ final class AppModel {
     func becameActive() async {
         arrivals.check()
         lock.refreshAvailability()
-        if lock.isLocked, session.isSignedIn { await lock.unlock() }
+        if session.isSignedIn { await lock.unlockOnReturn() }
         await push.refresh()
         if session.isSignedIn {
             if session.user == nil { await signedIn() } else { await suggestions.refresh() }
@@ -80,7 +82,7 @@ final class AppModel {
     /// Shows a shared photo as soon as nothing unsaved is in the way. The review screen asks
     /// itself when there is.
     func openSharedPhoto() {
-        guard isOpen, let image = arrivals.waiting else { return }
+        guard isOpen, !router.editorHasChanges, let image = arrivals.waiting else { return }
         switch ArrivalDecision(draft: capture.draft) {
         case .open, .replace:
             router.settings = nil

@@ -39,10 +39,10 @@ final class Session {
             state = .signedIn
         } catch let error as APIError where error.status == 401 {
             tokens.save(nil)
-            state = .signedOut
+            await finishLogout()
         } catch {
             // An unreachable server says nothing about whether the session is still valid.
-            state = tokens.load() == nil ? .signedOut : .signedIn
+            if tokens.load() == nil { await finishLogout() } else { state = .signedIn }
         }
     }
 

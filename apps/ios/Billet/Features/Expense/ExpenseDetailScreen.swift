@@ -48,7 +48,7 @@ struct ExpenseDetailScreen: View {
         }
         .task { await load() }
         .task { if categories.all.isEmpty { await categories.refresh() } }
-        .fullScreenCover(item: $editing) { edit in
+        .fullScreenCover(item: $editing, onDismiss: router.editorDidClose) { edit in
             if let expense = loader.value {
                 ExpenseEditScreen(expense: expense, initialField: edit.field) { updated in
                     loader.value = updated

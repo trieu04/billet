@@ -44,13 +44,13 @@ struct ProfileScreen: View {
                     Label("Khóa bằng \(lock.biometryName)", systemImage: "lock")
                 }
                 .tint(Theme.coral)
-                .disabled(!lock.isAvailable)
+                .disabled(!lock.isAvailable && !lock.isEnabled)
                 link("Xuất dữ liệu", "square.and.arrow.up") { router.openSettings(.export) }
                 link("Về Billet", "info.circle") { router.openSettings(.about) }
             } header: {
                 Text("Riêng tư và dữ liệu")
             } footer: {
-                if !lock.isAvailable { Text("Thiết bị chưa thiết lập sinh trắc nên khóa ứng dụng đang tắt.") }
+                if !lock.isAvailable, !lock.isEnabled { Text("Thiết bị chưa thiết lập sinh trắc nên khóa ứng dụng đang tắt.") }
             }
             Section {
                 Button("Đăng xuất") { confirmingLogout = true }

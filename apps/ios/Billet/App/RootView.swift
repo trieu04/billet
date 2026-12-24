@@ -15,7 +15,7 @@ struct RootView: View {
                 LoginScreen().transition(.opacity)
             case .signedIn:
                 // Nothing private is built before the app is unlocked.
-                if lock.isLocked {
+                if lock.isLocked, !lock.keepsContent {
                     LockScreen().transition(.opacity)
                 } else {
                     MainView(model: model).transition(.opacity)
@@ -28,14 +28,21 @@ struct RootView: View {
         .onChange(of: scenePhase, initial: true) { _, phase in
             switch phase {
             case .active: Task { await model.becameActive() }
-            case .background: lock.didEnterBackground()
             default: break
             }
         }
+        // Arrives before the system takes its app switcher picture, unlike the scene phase.
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
+            lock.didEnterBackground(hasContent: session.isSignedIn)
+            if lock.keepsContent {
+                model.lockCover.show(LockScreen().environment(lock).environment(session))
+            }
+        }
+        .onChange(of: lock.isLocked) { _, isLocked in if !isLocked { model.lockCover.hide() } }
         .onChange(of: session.state) { _, state in
             guard state == .signedIn else { return }
             Task {
-                if lock.isLocked { await lock.unlock() }
+                await lock.unlockOnReturn()
                 await model.signedIn()
             }
         }
@@ -52,6 +59,7 @@ private struct MainView: View {
     @Environment(Session.self) private var session
     @Environment(CaptureFlow.self) private var flow
     @Environment(ShareArrivals.self) private var arrivals
+    @Environment(AppLock.self) private var lock
     @State private var showsIntro = false
     @State private var afterIntro: IntroScreen.Outcome?
 
@@ -73,7 +81,13 @@ private struct MainView: View {
         }
         .onChange(of: arrivals.waiting, initial: true) { model.openSharedPhoto() }
         .onChange(of: flow.draft) { model.openSharedPhoto() }
+        .onChange(of: router.editorHasChanges) { model.openSharedPhoto() }
         .onAppear { model.openPendingRoute() }
+        .onChange(of: lock.isLocked) {
+            // Both wait while the app is locked.
+            model.openPendingRoute()
+            model.openSharedPhoto()
+        }
         .task(id: session.user?.id) { await checkIntro() }
     }
 

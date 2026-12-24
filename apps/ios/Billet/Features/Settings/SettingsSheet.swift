@@ -66,6 +66,8 @@ struct HintToggle: View {
 final class SettingsStore {
     let loader = Loader<Settings>()
     private(set) var isSaving = false
+    /// The time on screen until it is saved.
+    private(set) var reminderTimeDraft: String?
     var message: String?
     @ObservationIgnored private let api: APIClient
 
@@ -73,6 +75,19 @@ final class SettingsStore {
     var value: Settings? { loader.value }
 
     func load() async { await loader.load { try await api.send(.get, "/profile/settings") } }
+
+    /// Shown at once. The wheel sends several values, and only the last one is saved, after a save
+    /// that is still running.
+    func setReminderTime(_ time: String, pause: Duration = .milliseconds(600)) {
+        reminderTimeDraft = time
+        Task {
+            try? await Task.sleep(for: pause)
+            while isSaving { try? await Task.sleep(for: .milliseconds(100)) }
+            guard reminderTimeDraft == time else { return }
+            await save(SettingsPatch(reminderEnabled: true, reminderTime: time))
+            if reminderTimeDraft == time { reminderTimeDraft = nil }
+        }
+    }
 
     @discardableResult
     func save(_ patch: SettingsPatch) async -> Bool {

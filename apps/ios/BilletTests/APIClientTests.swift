@@ -87,6 +87,44 @@ struct APIClientTests {
         #expect(session.state == .signedOut && tokens.load() == nil)
     }
 
+    @Test(arguments: [nil, "r"])
+    func aSessionRejectedAtLaunchRunsTheCleanupOnce(refresh: String?) async throws {
+        let tokens = MemoryTokens(.init(access: "saved", refresh: refresh))
+        StubProtocol.handler = { _ in (401, "") }
+        let session = Session(api: client(tokens), tokens: tokens)
+        var cleanups = 0
+        session.onAfterLogout { cleanups += 1 }
+        await session.restore()
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(session.state == .signedOut && cleanups == 1)
+    }
+
+    @Test func keepsTheLastReminderTimeWhileAnotherIsBeingSaved() async throws {
+        let saved = Counter()
+        func settings(_ time: String) -> String {
+            #"{"defaultCurrency":"VND","timezone":"UTC","appearance":"system","reminderEnabled":true,"reminderTime":"\#(time)","suggestionsEnabled":true,"ruleLearningEnabled":true,"suggestionLocationEnabled":false,"budgetCycleStartDay":1,"budgetAlertsEnabled":true,"summaryEnabled":false,"notificationAmountsHidden":false}"#
+        }
+        StubProtocol.handler = { request in
+            guard request.httpMethod == "PATCH" else { return (200, settings("20:00")) }
+            let stream = request.httpBodyStream!
+            stream.open()
+            var bytes = [UInt8](repeating: 0, count: 500)
+            let text = String(decoding: bytes[..<stream.read(&bytes, maxLength: 500)], as: UTF8.self)
+            let time = text.contains("08:00") ? "08:00" : "21:30"
+            saved.add(time)
+            Thread.sleep(forTimeInterval: 0.3)
+            return (200, settings(time))
+        }
+        let store = SettingsStore(api: client(MemoryTokens(.init(access: "a", refresh: nil))))
+        await store.load()
+        store.setReminderTime("08:00", pause: .zero)
+        try await Task.sleep(for: .milliseconds(100))
+        store.setReminderTime("21:30", pause: .zero)
+        #expect(store.isSaving && store.reminderTimeDraft == "21:30")
+        for _ in 0..<50 where store.reminderTimeDraft != nil { try await Task.sleep(for: .milliseconds(50)) }
+        #expect(store.value?.reminderTime == "21:30" && saved["21:30"] == 1)
+    }
+
     @Test func manyExpiredRequestsShareOneRefresh() async throws {
         let tokens = MemoryTokens(.init(access: "old", refresh: "r1"))
         let counter = Counter()

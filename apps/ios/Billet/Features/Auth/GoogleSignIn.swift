@@ -6,6 +6,7 @@ import UIKit
 @MainActor
 final class GoogleSignIn: NSObject, ASWebAuthenticationPresentationContextProviding {
     private var running: ASWebAuthenticationSession?
+    private var waiting: CheckedContinuation<URL, Error>?
 
     func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
         UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first ?? ASPresentationAnchor()
@@ -38,19 +39,26 @@ final class GoogleSignIn: NSObject, ASWebAuthenticationPresentationContextProvid
     private func open(_ url: URL, scheme: String) async throws -> URL {
         defer { running = nil }
         return try await withCheckedThrowingContinuation { continuation in
+            waiting = continuation
             let session = ASWebAuthenticationSession(url: url, callback: .customScheme(scheme)) { callback, error in
-                if let callback {
-                    continuation.resume(returning: callback)
-                } else if (error as? ASWebAuthenticationSessionError)?.code == .canceledLogin {
-                    continuation.resume(throwing: CancellationError())
-                } else {
-                    continuation.resume(throwing: UserFacingError("Không mở được trang đăng nhập Google"))
+                let isCancel = (error as? ASWebAuthenticationSessionError)?.code == .canceledLogin
+                Task { @MainActor in
+                    self.finish(callback.map { .success($0) } ?? .failure(isCancel ? CancellationError() : Self.unopened))
                 }
             }
             session.presentationContextProvider = self
             running = session
-            session.start()
+            // Without a start the callback may never come.
+            if !session.start() { finish(.failure(Self.unopened)) }
         }
+    }
+
+    private static let unopened = UserFacingError("Không mở được trang đăng nhập Google")
+
+    /// Only the first answer counts.
+    private func finish(_ result: Result<URL, Error>) {
+        waiting?.resume(with: result)
+        waiting = nil
     }
 
     private func exchange(_ code: String, verifier: String, clientID: String, redirect: String) async throws -> String {

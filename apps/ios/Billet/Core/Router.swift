@@ -38,6 +38,8 @@ final class Router {
     var isCapturing = false
     /// The capture screen holds a photo that has not been saved.
     var captureHasDraft = false
+    /// The edit screen was changed. Presenting the capture screen would close it without asking.
+    var editorHasChanges = false
     var journalFocus: JournalFocus?
     var statisticsLink: StatisticsLink?
     /// Bumped after expenses, budgets or categories change so visible lists reload.
@@ -65,10 +67,14 @@ final class Router {
         tab = .statistics
     }
 
-    /// Opens a notification's destination. An unsaved capture stays on screen and goes first.
+    /// Opens a notification's destination. Unsaved work stays on screen and goes first.
     func open(_ route: NotificationRoute) {
         if isCapturing, captureHasDraft {
             if route != .capture { pending = route }
+            return
+        }
+        if editorHasChanges {
+            pending = route
             return
         }
         switch route {
@@ -86,10 +92,18 @@ final class Router {
 
     func captureDidClose() {
         captureHasDraft = false
-        if let route = pending {
-            pending = nil
-            open(route)
-        }
+        openPending()
+    }
+
+    func editorDidClose() {
+        editorHasChanges = false
+        openPending()
+    }
+
+    private func openPending() {
+        guard let route = pending else { return }
+        pending = nil
+        open(route)
     }
 
     func reset() {
@@ -98,6 +112,7 @@ final class Router {
         settings = nil
         isCapturing = false
         captureHasDraft = false
+        editorHasChanges = false
         journalFocus = nil
         statisticsLink = nil
         pending = nil

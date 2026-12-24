@@ -72,6 +72,7 @@ final class CaptureFlow {
 
     private func review(_ url: URL, capturedAt: Date, source: CapturedPhoto.Source) {
         photo?.suggestions.cancel()
+        if let photo, photo.source == .camera || photo.source == .library { try? FileManager.default.removeItem(at: photo.url) }
         let session: SuggestionSession = if case .sample = source {
             .manual(capturedAt: capturedAt)
         } else {

@@ -1,4 +1,5 @@
 import Foundation
+import LocalAuthentication
 import Testing
 @testable import Billet
 
@@ -334,5 +335,49 @@ struct ShareInboxTests {
         try inbox.store(Data([1]))
         try inbox.point(to: .init(id: "../escape", receivedAt: Date()))
         #expect(inbox.waiting() == nil)
+    }
+}
+
+@MainActor
+struct AppLockTests {
+    /// Biometrics can be blocked while the passcode still works.
+    private final class FakeContext: LAContext {
+        nonisolated(unsafe) static var biometrics = true
+        nonisolated(unsafe) static var succeeds = false
+        nonisolated(unsafe) static var prompts = 0
+        override func canEvaluatePolicy(_ policy: LAPolicy, error: NSErrorPointer) -> Bool {
+            policy == .deviceOwnerAuthentication || Self.biometrics
+        }
+        override func evaluatePolicy(_ policy: LAPolicy, localizedReason: String, reply: @escaping (Bool, Error?) -> Void) {
+            Self.prompts += 1
+            reply(Self.succeeds, Self.succeeds ? nil : LAError(.userCancel))
+        }
+    }
+
+    @Test func staysLockedAndAsksOnlyOncePerReturn() async {
+        let keychain = Keychain(service: "test-\(UUID().uuidString)")
+        defer { keychain.set(nil, for: "billet.biometric-lock") }
+        FakeContext.succeeds = true
+        let first = AppLock(keychain: keychain) { FakeContext() }
+        #expect(!first.isLocked)
+        await first.setEnabled(true)
+        #expect(first.isEnabled && !first.isLocked)
+
+        // Too many failed attempts block biometrics; that must not open the app.
+        FakeContext.biometrics = false
+        FakeContext.succeeds = false
+        FakeContext.prompts = 0
+        let lock = AppLock(keychain: keychain) { FakeContext() }
+        #expect(lock.isEnabled && lock.isLocked && !lock.keepsContent)
+        await lock.unlockOnReturn()
+        await lock.unlockOnReturn()
+        #expect(lock.isLocked && FakeContext.prompts == 1)
+
+        FakeContext.succeeds = true
+        #expect(await lock.unlock())
+        lock.didEnterBackground(hasContent: true)
+        #expect(lock.isLocked && lock.keepsContent)
+        await lock.unlockOnReturn()
+        #expect(!lock.isLocked && !lock.keepsContent)
     }
 }

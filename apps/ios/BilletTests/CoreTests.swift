@@ -77,6 +77,18 @@ struct NotificationRouteTests {
     }
 }
 
+@MainActor
+struct RouterTests {
+    @Test func anEditedExpenseGoesBeforeANotification() {
+        let router = Router()
+        router.editorHasChanges = true
+        router.open(.capture)
+        #expect(!router.isCapturing)
+        router.editorDidClose()
+        #expect(router.isCapturing && !router.editorHasChanges)
+    }
+}
+
 struct EncodingTests {
     @Test func settingsPatchSendsOnlyWhatChanged() throws {
         #expect(try json(SettingsPatch(budgetAlertsEnabled: true)).keys.sorted() == ["budgetAlertsEnabled"])

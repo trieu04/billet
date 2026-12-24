@@ -91,13 +91,15 @@ private struct ShareSheet: UIViewControllerRepresentable {
     let url: URL
 
     func makeUIViewController(context: Context) -> UIActivityViewController {
-        let controller = UIActivityViewController(activityItems: [url], applicationActivities: nil)
-        // The export holds private data and must not stay behind.
-        controller.completionWithItemsHandler = { _, completed, _, _ in
-            if completed { try? FileManager.default.removeItem(at: url) }
-        }
-        return controller
+        UIActivityViewController(activityItems: [url], applicationActivities: nil)
     }
 
     func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
+
+    func makeCoordinator() -> URL { url }
+
+    /// The export holds private data and must not stay behind, shared or not.
+    static func dismantleUIViewController(_ controller: UIActivityViewController, coordinator: URL) {
+        try? FileManager.default.removeItem(at: coordinator)
+    }
 }

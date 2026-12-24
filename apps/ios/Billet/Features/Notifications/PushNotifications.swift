@@ -71,6 +71,12 @@ final class PushNotifications: NSObject {
         try? await api.perform(.delete, "/notifications/devices", body: .json(["token": value]))
     }
 
+    /// Every way out ends here, also a session the server ended. The next account registers again.
+    func signedOut() {
+        isSignedIn = false
+        registered = nil
+    }
+
     private func currentPermission() async -> Permission {
         switch await UNUserNotificationCenter.current().notificationSettings().authorizationStatus {
         case .authorized, .provisional, .ephemeral: .granted

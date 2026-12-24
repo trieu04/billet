@@ -30,7 +30,7 @@ struct ReminderSettings: View {
     }
 
     private func reminder(_ settings: Settings, _ store: SettingsStore) -> some View {
-        let time = settings.reminderTime ?? "20:00"
+        let time = store.reminderTimeDraft ?? settings.reminderTime ?? "20:00"
         return Section {
             HintToggle(
                 title: "Nhắc mỗi ngày", hint: "Billet tạo một lời nhắc theo múi giờ tài khoản.", isOn: settings.reminderEnabled
@@ -42,11 +42,11 @@ struct ReminderSettings: View {
             .disabled(store.isSaving)
             if settings.reminderEnabled {
                 DatePicker("Giờ nhắc", selection: Binding(
-                    get: { Self.date(time) }, set: { setTime(DateText.time($0), store) }), displayedComponents: .hourAndMinute)
+                    get: { Self.date(time) }, set: { store.setReminderTime(DateText.time($0)) }), displayedComponents: .hourAndMinute)
                     .environment(\.locale, Money.vietnamese)
                 FlowLayout {
                     ForEach(Self.quickTimes, id: \.self) { value in
-                        Chip(label: value, isSelected: time == value) { setTime(value, store) }
+                        Chip(label: value, isSelected: time == value) { store.setReminderTime(value) }
                     }
                 }
             }
@@ -80,16 +80,6 @@ struct ReminderSettings: View {
 
     private func gate(_ enabled: Bool, _ action: @escaping () -> Void) {
         if !enabled || push.canSaveDirectly { action() } else { notificationRequest = action }
-    }
-
-    private func setTime(_ time: String, _ store: SettingsStore) {
-        // Shown at once; the wheel sends several values, and only the last one is saved.
-        store.loader.value?.reminderTime = time
-        Task {
-            try? await Task.sleep(for: .milliseconds(600))
-            guard store.value?.reminderTime == time else { return }
-            await store.save(SettingsPatch(reminderEnabled: true, reminderTime: time))
-        }
     }
 
     private func save(_ store: SettingsStore, _ patch: SettingsPatch) { Task { await store.save(patch) } }

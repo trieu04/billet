@@ -8,6 +8,7 @@ struct ExpenseEditScreen: View {
 
     @Environment(\.apiClient) private var api
     @Environment(\.dismiss) private var dismiss
+    @Environment(Router.self) private var router
     @State private var amount: String
     @State private var caption: String
     @State private var merchant: String
@@ -30,7 +31,10 @@ struct ExpenseEditScreen: View {
         _location = State(initialValue: LocationField(expense.location ?? ""))
     }
 
-    private static func amountText(_ expense: Expense) -> String { expense.amountMinor.text }
+    private static func amountText(_ expense: Expense) -> String {
+        // The form reads both separators; Vietnamese writes decimals with a comma.
+        Money.minorToMajor(expense.amountMinor, currency: expense.currency).replacingOccurrences(of: ".", with: ",")
+    }
 
     private var locationChanged: Bool { location.text != expense.location ?? "" }
     private var isDirty: Bool {
@@ -41,7 +45,7 @@ struct ExpenseEditScreen: View {
     var body: some View {
         NavigationStack {
             ExpenseForm(
-                amount: $amount, caption: $caption, merchant: $merchant, time: $time, location: location,
+                amount: $amount, currency: expense.currency, caption: $caption, merchant: $merchant, time: $time, location: location,
                 categoryID: categoryID, onCategory: { categoryID = $0 }, hints: hints, error: error,
                 saving: stage, saveLabel: "Lưu thay đổi", initialField: initialField, onSave: save
             ) {
@@ -66,13 +70,17 @@ struct ExpenseEditScreen: View {
             }
         }
         .onChange(of: amount) { error = nil }
+        .onChange(of: isDirty) { _, isDirty in if isDirty { router.editorHasChanges = true } }
     }
 
     private var hints: FormHints {
         var hints = FormHints()
-        hints.amount = AmountInput.suggestions(typed: amount, machine: []).compactMap { value in
-            MinorAmount(text: value).map { minor in
-                FormOffer(id: value, value: Money.format(minor)) { amount = value }
+        // Short numbers mean thousands only where nobody types decimals.
+        if Money.fractionDigits(expense.currency) == 0 {
+            hints.amount = AmountInput.suggestions(typed: amount, machine: []).compactMap { value in
+                MinorAmount(text: value).map { minor in
+                    FormOffer(id: value, value: Money.format(minor, currency: expense.currency)) { amount = value }
+                }
             }
         }
         if time != expense.occurredAt {
@@ -86,8 +94,8 @@ struct ExpenseEditScreen: View {
 
     private func save() {
         guard stage == nil else { return }
-        guard let minor = AmountInput.amount(amount) else {
-            error = "Nhập số tiền lớn hơn 0, chỉ gồm các chữ số."
+        guard let minor = Money.majorToMinor(amount, currency: expense.currency) else {
+            error = "Nhập số tiền hợp lệ lớn hơn 0."
             return
         }
         var body = UpdateExpense(

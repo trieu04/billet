@@ -24,7 +24,9 @@ struct FormHints {
 /// The form for a new or saved expense: the photo with amount and caption on it, then category and
 /// details. Each field's offers sit above the keyboard while it is edited.
 struct ExpenseForm<Photo: View>: View {
+    /// Digits, or major units for a currency with decimals.
     @Binding var amount: String
+    var currency = "VND"
     @Binding var caption: String
     @Binding var merchant: String
     @Binding var time: Date
@@ -42,6 +44,8 @@ struct ExpenseForm<Photo: View>: View {
     @Environment(CategoryStore.self) private var categories
     @FocusState private var focus: ExpenseField?
     @State private var pickingTime = false
+
+    private var isWhole: Bool { Money.fractionDigits(currency) == 0 }
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -75,7 +79,7 @@ struct ExpenseForm<Photo: View>: View {
             if initialField == .time { pickingTime = true } else { focus = initialField }
         }
         .onChange(of: error) { _, message in
-            if message != nil, AmountInput.amount(amount) == nil { focus = .amount }
+            if message != nil, Money.majorToMinor(amount, currency: currency) == nil { focus = .amount }
         }
         .sheet(item: Binding(get: { location.primer }, set: { location.primer = $0 })) { primer in
             PermissionPrimer(
@@ -119,16 +123,19 @@ struct ExpenseForm<Photo: View>: View {
                 SourceBadge(label: "Số tiền · \(source)")
             }
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                TextField("0", text: Binding(
-                    get: { AmountInput.grouped(amount) }, set: { amount = AmountInput.digits($0) }))
-                    .keyboardType(.numberPad)
+                TextField(
+                    "Số tiền", text: Binding(
+                        get: { isWhole ? AmountInput.grouped(amount) : amount },
+                        set: { amount = isWhole ? AmountInput.digits($0) : $0 }),
+                    prompt: Text("0").foregroundStyle(.white.opacity(0.7)))
+                    .keyboardType(isWhole ? .numberPad : .decimalPad)
                     .focused($focus, equals: .amount)
                     .font(.amount(.largeTitle))
                     .minimumScaleFactor(0.6)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityLabel("Số tiền")
                     .accessibilityIdentifier("amount")
-                Text("₫").font(.amount(.title2)).opacity(0.8).accessibilityHidden(true)
+                Text(currency == "VND" ? "₫" : currency).font(.amount(.title2)).opacity(0.8).accessibilityHidden(true)
             }
             TextField(
                 "", text: $caption.limited(500),
