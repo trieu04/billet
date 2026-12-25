@@ -8,6 +8,7 @@ import { UserMenu } from '@/features/auth/user-menu'
 
 const navigation = [
   { label: 'Cách hoạt động', href: '/#how-it-works' },
+  { label: 'Hỏi đáp', href: '/#faq' },
   { label: 'Quyền riêng tư', href: '/privacy' },
 ]
 

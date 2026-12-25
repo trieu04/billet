@@ -1,0 +1,536 @@
+@import '@fontsource-variable/lexend';
+
+/* Landing page only: a coral tabletop, photo tickets and flat colour cards. */
+.landing {
+  --table: #e3705a;
+  --cream: #fffcf7;
+  --settle: cubic-bezier(0.16, 1, 0.3, 1);
+  font-family: 'Lexend Variable', var(--font-sans);
+}
+
+.landing-title {
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 1.06;
+  text-wrap: balance;
+}
+
+.landing-table {
+  background: var(--table);
+}
+
+/* The global focus ring is coral, so it would vanish on the tabletop. */
+.landing-table :focus-visible {
+  outline-color: var(--color-ink);
+}
+
+/* Ticket: photo on top, torn stub below. Notches are cut where the two meet. */
+.ticket {
+  filter: drop-shadow(0 1px 1px rgb(60 20 10 / 0.25)) drop-shadow(0 14px 16px rgb(60 20 10 / 0.24));
+  rotate: var(--tilt, 0deg);
+  transition: rotate 0.35s var(--settle);
+}
+
+.ticket:hover {
+  rotate: 0deg;
+}
+
+.ticket-photo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border: 7px solid var(--cream);
+  border-bottom-width: 9px;
+  border-radius: 14px 14px 0 0;
+  background: var(--cream);
+  mask:
+    radial-gradient(circle 8px at 0 100%, transparent 97%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle 8px at 100% 100%, transparent 97%, #000) right / 51% 100% no-repeat;
+}
+
+.ticket-stub {
+  position: relative;
+  padding: 0.7rem 0.95rem 0.8rem;
+  border-radius: 0 0 14px 14px;
+  background: var(--stub);
+  mask:
+    radial-gradient(circle 8px at 0 0, transparent 97%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle 8px at 100% 0, transparent 97%, #000) right / 51% 100% no-repeat;
+}
+
+.ticket-stub::before {
+  content: '';
+  position: absolute;
+  inset: -1px 13px auto;
+  border-top: 2px dashed rgb(37 28 23 / 0.38);
+}
+
+/* Dropped onto the table: large and blurred near the eye, then sharp on landing. */
+.ticket-drop {
+  animation: ticket-drop 0.75s var(--settle) both;
+  animation-delay: var(--delay, 0ms);
+}
+
+.ticket-drop .ticket-price {
+  display: inline-block;
+  transform-origin: left center;
+  animation: price-pop 0.4s var(--settle) both;
+  animation-delay: calc(var(--delay, 0ms) + 420ms);
+}
+
+@keyframes ticket-drop {
+  from {
+    opacity: 0;
+    filter: blur(10px);
+    transform: translate(var(--from-x, 0), var(--from-y, -40px)) scale(1.55);
+  }
+  45% {
+    opacity: 1;
+  }
+}
+
+@keyframes price-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+}
+
+.camera-flash {
+  animation: camera-flash 0.45s ease-out both;
+}
+
+@keyframes camera-flash {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+/* The lens from the logo, used as the shutter. */
+.shutter {
+  background: var(--table);
+  box-shadow:
+    0 0 0 5px #1f1b18,
+    0 0 0 9px var(--cream);
+  transition:
+    transform 0.15s ease,
+    background 0.2s ease;
+}
+
+.shutter:hover {
+  background: #ef846e;
+}
+
+.shutter:active {
+  transform: scale(0.9);
+}
+
+.landing-table .shutter:focus-visible {
+  outline: 3px solid var(--color-honey);
+  outline-offset: 12px;
+}
+
+/* Hero: a bank statement and a photo wall share one grid; the lens cuts through to the second. */
+.lens-hero {
+  height: 230vh;
+}
+
+.lens-stage {
+  position: sticky;
+  top: 5rem;
+  height: calc(100svh - 5rem);
+  min-height: 34rem;
+  overflow: hidden;
+  touch-action: pan-y;
+}
+
+.lens-wall {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  grid-template-rows: 1fr 21rem 1fr;
+}
+
+.lens-center {
+  display: flex;
+  grid-area: 2 / 1 / 3 / -1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 1.25rem;
+  text-align: center;
+}
+
+.lens-headline {
+  font-size: clamp(2.9rem, 6.6vw, 6.6rem);
+  line-height: 1.02;
+}
+
+.lens-rest {
+  height: 10.5rem;
+  padding-top: 1rem;
+}
+
+.lens-cell {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.lens-cell:nth-child(n + 5) {
+  display: none;
+}
+
+.bank-wall {
+  background: #dcdedd;
+  color: #232726;
+}
+
+.bank-cell {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 0.8rem;
+  border: 1px solid #c3c7c5;
+  color: #59605d;
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 0.75rem;
+}
+
+.bank-amount {
+  color: #232726;
+  font-size: clamp(1.15rem, 1.9vw, 1.9rem);
+  letter-spacing: -0.04em;
+}
+
+.photo-wall {
+  background: var(--table);
+  clip-path: circle(var(--lens-r, 0) at var(--lens-x, 50%) var(--lens-y, 50%));
+}
+
+.photo-cell {
+  position: relative;
+}
+
+.photo-story {
+  position: absolute;
+  bottom: 30%;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  width: max-content;
+  max-width: min(7.75rem, 100% - 1.2rem);
+  text-align: center;
+  translate: -50% 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: 12px;
+  background: var(--cream);
+  font-size: 0.8125rem;
+  line-height: 1.3;
+}
+
+/* The bowl's centre is at (50, 110) in a 100 x 160 box and its inner radius is 40. */
+.lens-frame {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100px;
+  height: 160px;
+  color: var(--color-ink);
+  pointer-events: none;
+  transform: translate(calc(var(--lens-x, 0px) - 50px), calc(var(--lens-y, 0px) - 110px))
+    scale(var(--lens-scale, 1));
+  transform-origin: 50px 110px;
+}
+
+/* Month: the same photos move between a pile, a calendar, stacks and a budget. */
+.month-scene {
+  height: 420vh;
+  transition: background-color 0.7s ease;
+}
+
+.month-stage {
+  position: sticky;
+  top: 5rem;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  height: calc(100svh - 5rem);
+  min-height: 33rem;
+  padding-block: 1.5rem;
+}
+
+.month-text {
+  min-height: 11.5rem;
+}
+
+.month-enter {
+  animation: month-enter 0.5s var(--settle) both;
+}
+
+@keyframes month-enter {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+
+.month-pill {
+  min-height: 2.75rem;
+  padding: 0 clamp(0.4rem, 2.9vw, 0.8rem);
+  border-radius: 999px;
+  background: rgb(37 28 23 / 0.1);
+  font-size: clamp(0.75rem, 3.3vw, 0.8125rem);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.month-pill[aria-pressed='true'] {
+  background: var(--color-ink);
+  color: var(--cream);
+}
+
+.month-board {
+  position: relative;
+  min-height: 0;
+}
+
+.month-layer {
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.month-layer[data-on='true'] {
+  opacity: 1;
+  transition-delay: 0.45s;
+}
+
+.month-photo,
+.month-day,
+.month-tube {
+  position: absolute;
+  overflow: hidden;
+  border-radius: 10px;
+}
+
+.month-photo {
+  box-shadow: 0 6px 14px -6px rgb(37 28 23 / 0.45);
+  transition-duration: 0.9s;
+  transition-property: left, top, width, height, rotate, border-radius, border-width;
+  transition-timing-function: var(--settle);
+}
+
+.month-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.month-photo[data-step='0'] {
+  border: 5px solid var(--cream);
+}
+
+.month-photo[data-step='2'],
+.month-photo[data-step='3'] {
+  border-radius: 3px;
+  box-shadow: none;
+}
+
+.month-photo-day {
+  position: absolute;
+  inset: 0;
+  padding: 0.25rem 0.45rem;
+  background: linear-gradient(rgb(37 28 23 / 0.6), transparent 55%);
+  color: white;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.month-photo[data-step='1'] .month-photo-day {
+  opacity: 1;
+}
+
+.month-day {
+  padding: 0.25rem 0.45rem;
+  background: rgb(255 252 247 / 0.6);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.month-tube {
+  border: 2px dashed rgb(37 28 23 / 0.55);
+  border-radius: 6px;
+  background: rgb(255 252 247 / 0.45);
+}
+
+.month-stack-total,
+.month-stack-label {
+  position: absolute;
+  width: 20%;
+  text-align: center;
+  font-size: clamp(0.7rem, 1.2vw, 1rem);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.month-stack-total {
+  font-size: clamp(0.95rem, 1.7vw, 1.5rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.month-stack-label {
+  top: 92%;
+}
+
+.month-figure {
+  display: block;
+  font-size: clamp(1.6rem, 3.6vw, 3.25rem);
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 1.1;
+}
+
+/* Receipt: slides out of a slot cut into the tabletop. */
+.receipt-printer {
+  align-self: start;
+  width: 100%;
+  max-width: 24rem;
+  margin: 0 auto;
+  padding-bottom: 4rem;
+}
+
+.receipt-slot {
+  height: 14px;
+  border-radius: 999px;
+  background: var(--color-ink);
+}
+
+.receipt-window {
+  overflow: hidden;
+  margin-top: -7px;
+  padding: 0 1.25rem 1.5rem;
+}
+
+.receipt {
+  padding: 2rem 1.6rem 2.4rem;
+  background: var(--cream);
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% 100%,
+    95% calc(100% - 10px),
+    90% 100%,
+    85% calc(100% - 10px),
+    80% 100%,
+    75% calc(100% - 10px),
+    70% 100%,
+    65% calc(100% - 10px),
+    60% 100%,
+    55% calc(100% - 10px),
+    50% 100%,
+    45% calc(100% - 10px),
+    40% 100%,
+    35% calc(100% - 10px),
+    30% 100%,
+    25% calc(100% - 10px),
+    20% 100%,
+    15% calc(100% - 10px),
+    10% 100%,
+    5% calc(100% - 10px),
+    0 100%
+  );
+  transform: translateY(-101%);
+}
+
+.receipt[data-printed='true'] {
+  transform: none;
+  transition: transform 2.2s steps(14, end);
+}
+
+.faq summary {
+  list-style: none;
+}
+
+.faq summary::-webkit-details-marker {
+  display: none;
+}
+
+.faq[open] .faq-mark {
+  rotate: 45deg;
+}
+
+@media (min-width: 48rem) {
+  .lens-wall {
+    grid-template-columns: repeat(5, 1fr);
+    grid-template-rows: 1fr clamp(23rem, 54%, 30rem) 1fr;
+  }
+
+  .lens-center {
+    grid-column: 1 / -1;
+  }
+
+  .lens-cell:nth-child(n + 5) {
+    display: flex;
+  }
+
+  .photo-story {
+    max-width: calc(100% - 1.2rem);
+  }
+
+  .bank-cell {
+    padding: 1.1rem;
+    font-size: 0.8125rem;
+  }
+
+  .month-pill {
+    padding: 0 1.15rem;
+    font-size: 0.9375rem;
+  }
+}
+
+@media (min-width: 64rem) {
+  .month-stage {
+    grid-template-rows: 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+    gap: 3.5rem;
+    align-items: center;
+    padding-block: 2.5rem;
+  }
+
+  .month-text {
+    min-height: 21rem;
+  }
+
+  .month-board {
+    height: min(100%, 42rem);
+  }
+
+  .table-ticket {
+    position: absolute;
+    top: var(--y);
+    left: var(--x);
+    width: clamp(168px, 15.5vw, 212px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ticket-drop,
+  .ticket-drop .ticket-price {
+    animation: none;
+  }
+
+  .month-scene,
+  .month-photo,
+  .receipt[data-printed='true'] {
+    transition: none;
+  }
+}
