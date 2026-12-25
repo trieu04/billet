@@ -1,0 +1,6 @@
+#include "Shared.xcconfig"
+
+API_BASE_URL = https:/$()/billet.devt.vn/api/v1
+
+// CI writes public OAuth identifiers here; the file is ignored.
+#include? "Release.local.xcconfig"

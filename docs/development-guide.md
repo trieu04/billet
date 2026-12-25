@@ -54,6 +54,10 @@ pnpm --filter @billet/server test:e2e
 pnpm --filter @billet/web preview
 ```
 
+## Native iOS app
+
+The SwiftUI app in `apps/ios` is built with Xcode and XcodeGen, outside the pnpm workspace and Docker Compose. Its [README](../apps/ios/README.md) covers setup, configuration, the mock API and tests. It uses the same bundle ID as the Expo app, so only one of them can be installed on a device at a time.
+
 ## Expo development build
 
 Photo expense suggestions read receipts with on-device OCR from the local Expo module `apps/expo/modules/billet-ocr` (Apple Vision on iOS, ML Kit Text Recognition v2 on Android). Native modules do not run in Expo Go, so the Expo app uses a development build (`expo-dev-client`) generated with prebuild. `apps/expo/ios` and `apps/expo/android` are generated output and ignored by Git; never commit them.
