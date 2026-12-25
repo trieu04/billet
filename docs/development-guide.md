@@ -54,6 +54,10 @@ pnpm --filter @billet/server test:e2e
 pnpm --filter @billet/web preview
 ```
 
+## Native Android app
+
+The Jetpack Compose app in `apps/android` is built with Gradle, outside the pnpm workspace and Docker Compose. Its [README](../apps/android/README.md) covers setup, configuration, signing and tests. Debug builds use the application ID `vn.devt.billet.debug` and can sit next to the Expo app; release builds use `vn.devt.billet` and replace it.
+
 ## Expo development build
 
 Photo expense suggestions read receipts with on-device OCR from the local Expo module `apps/expo/modules/billet-ocr` (Apple Vision on iOS, ML Kit Text Recognition v2 on Android). Native modules do not run in Expo Go, so the Expo app uses a development build (`expo-dev-client`) generated with prebuild. `apps/expo/ios` and `apps/expo/android` are generated output and ignored by Git; never commit them.
