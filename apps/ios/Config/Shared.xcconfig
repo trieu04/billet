@@ -1,0 +1,6 @@
+// Public client configuration. Never put secrets here: every value ships inside the app.
+// OAuth client identifiers are optional; without them the matching sign-in button is hidden.
+GOOGLE_IOS_OAUTH_CLIENT_ID =
+// Set to YES together with the Apple entitlements file once the capability exists on the App ID.
+APPLE_SIGN_IN_ENABLED = NO
+BILLET_ENTITLEMENTS = Billet/Supporting/Billet.entitlements

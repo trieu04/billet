@@ -54,6 +54,10 @@ pnpm --filter @billet/server test:e2e
 pnpm --filter @billet/web preview
 ```
 
+## Native iOS app
+
+The SwiftUI app in `apps/ios` is built with Xcode and XcodeGen, outside the pnpm workspace and Docker Compose. Its [README](../apps/ios/README.md) covers setup, configuration, the mock API and tests. It uses the same bundle ID as the Expo app, so only one of them can be installed on a device at a time.
+
 ## Native Android app
 
 The Jetpack Compose app in `apps/android` is built with Gradle, outside the pnpm workspace and Docker Compose. Its [README](../apps/android/README.md) covers setup, configuration, signing and tests. Debug builds use the application ID `vn.devt.billet.debug` and can sit next to the Expo app; release builds use `vn.devt.billet` and replace it.

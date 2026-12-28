@@ -1,0 +1,8 @@
+#include "Shared.xcconfig"
+
+// A simulator reaches the development API through the Mac's loopback address. A physical device
+// cannot, so it uses the hosted API unless Local.xcconfig overrides it.
+API_BASE_URL = https:/$()/billet.devt.vn/api/v1
+API_BASE_URL[sdk=iphonesimulator*] = http:/$()/localhost:6701/api/v1
+
+#include? "Local.xcconfig"
