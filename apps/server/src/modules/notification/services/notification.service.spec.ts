@@ -3,6 +3,7 @@ import type { Repository } from 'typeorm'
 import type { RealtimeService } from '../../realtime/services/realtime.service'
 import type { NotificationEntity } from '../entities/notification.entity'
 import { NotificationsService } from './notification.service'
+import type { PushNotificationsService } from './push.service'
 
 describe('NotificationsService', () => {
   const repository = {
@@ -86,6 +87,51 @@ describe('NotificationsService', () => {
     })
     expect(realtime.publish).toHaveBeenCalledWith('1', 'notification.deleted', {
       notificationId: '42',
+    })
+  })
+
+  it('sends the route, type and category with the push and keeps the route in metadata', async () => {
+    const push = { sendToUser: jest.fn() }
+    const withPush = new NotificationsService(
+      repository as unknown as Repository<NotificationEntity>,
+      realtime as unknown as RealtimeService,
+      push as unknown as PushNotificationsService,
+    )
+    repository.findOneBy.mockResolvedValue(null)
+    repository.create.mockImplementation((value: object) => ({
+      id: '9',
+      createdAt: new Date(),
+      ...value,
+    }))
+    repository.save.mockImplementation((value: object) => Promise.resolve(value))
+
+    await withPush.create({
+      userId: '1',
+      type: 'journal.reminder',
+      title: 'Ghi lại hôm nay',
+      body: 'Bạn có khoản chi nào muốn lưu vào Billet không?',
+      metadata: { localDate: '2026-12-17' },
+      deduplicationKey: 'journal-reminder:2026-12-17',
+      route: '/capture',
+      category: 'journal-reminder',
+    })
+
+    expect(repository.create).toHaveBeenCalledWith(
+      expect.not.objectContaining({ route: expect.anything(), category: expect.anything() }),
+    )
+    expect(repository.create).toHaveBeenCalledWith(
+      expect.objectContaining({ metadata: { localDate: '2026-12-17', route: '/capture' } }),
+    )
+    expect(push.sendToUser).toHaveBeenCalledWith('1', {
+      title: 'Ghi lại hôm nay',
+      body: 'Bạn có khoản chi nào muốn lưu vào Billet không?',
+      data: {
+        notificationId: '9',
+        type: 'journal.reminder',
+        metadata: JSON.stringify({ localDate: '2026-12-17', route: '/capture' }),
+        route: '/capture',
+      },
+      category: 'journal-reminder',
     })
   })
 })

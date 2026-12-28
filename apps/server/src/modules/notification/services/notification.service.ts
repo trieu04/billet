@@ -13,6 +13,10 @@ export interface CreateNotificationInput {
   body: string
   metadata?: Record<string, unknown>
   deduplicationKey?: string
+  /** In-app route a tap opens, such as `/capture`; stored in metadata as `route`. */
+  route?: string
+  /** Push category for action buttons, such as `journal-reminder`. */
+  category?: string
 }
 
 @Injectable()
@@ -32,13 +36,15 @@ export class NotificationsService {
       })
       if (existing) return this.toResponse(existing)
     }
+    const { route, category, ...fields } = input
+    const metadata = route ? { ...input.metadata, route } : (input.metadata ?? {})
     const saved = await this.notifications.save(
       this.notifications.create({
-        ...input,
+        ...fields,
         type: input.type.trim(),
         title: input.title.trim(),
         body: input.body.trim(),
-        metadata: input.metadata ?? {},
+        metadata,
         readAt: null,
         deduplicationKey: input.deduplicationKey ?? null,
       }),
@@ -53,9 +59,16 @@ export class NotificationsService {
         notificationId: saved.id,
         type: saved.type,
         metadata: JSON.stringify(saved.metadata),
+        ...(route ? { route } : {}),
       },
+      category,
     })
     return this.toResponse(saved)
+  }
+
+  /** Whether a notification with this deduplication key was already created for the user. */
+  async hasDeduplicationKey(userId: string, deduplicationKey: string): Promise<boolean> {
+    return this.notifications.existsBy({ userId, deduplicationKey })
   }
 
   async list(userId: string, page: number, limit: number): Promise<NotificationListResponseDto> {

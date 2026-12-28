@@ -30,6 +30,10 @@ import {
   ExpenseCalendarHistoryResponseDto,
   ExpenseCalendarResponseDto,
   ExpenseListResponseDto,
+  ExpenseMapQueryDto,
+  ExpenseMapResponseDto,
+  ExpensePlaceDto,
+  ExpensePlacesQueryDto,
   ExpenseQueryDto,
   ExpenseResponseDto,
   FieldProvenanceDto,
@@ -57,11 +61,31 @@ export class ExpenseController {
   @ApiOperation({
     summary: 'List expenses',
     description:
-      'Returns the authenticated account expenses using cursor pagination and optional date and currency filters.',
+      'Returns the authenticated account expenses using cursor pagination. Optional filters narrow both the page and `totals`: date range, currency, words (`q`, accent- and case-insensitive), categories, amount range, photo, and place. `limit=0` returns only `totals`.',
   })
   @ApiOkResponse({ type: ExpenseListResponseDto })
   list(@CurrentUser() u: AuthUser, @Query() q: ExpenseQueryDto) {
     return this.expenses.list(u.id, q)
+  }
+  @Get('places')
+  @ApiOperation({
+    summary: 'List frequent places',
+    description:
+      'Returns the places the authenticated account spends at most often, by expense count, for the place filter. A place is the learning `merchantKey`, or the normalized merchant name when there is none.',
+  })
+  @ApiOkResponse({ type: [ExpensePlaceDto] })
+  places(@CurrentUser() u: AuthUser, @Query() q: ExpensePlacesQueryDto) {
+    return this.expenses.places(u.id, q)
+  }
+  @Get('map')
+  @ApiOperation({
+    summary: 'List expenses for the map',
+    description:
+      'Returns expenses in the range that were saved with coordinates, newest first, at most 1,000 points; `truncated` says more exist. Coordinates are only those the user stored.',
+  })
+  @ApiOkResponse({ type: ExpenseMapResponseDto })
+  map(@CurrentUser() u: AuthUser, @Query() q: ExpenseMapQueryDto) {
+    return this.expenses.map(u.id, q)
   }
   @Get('calendar/history')
   @ApiOperation({

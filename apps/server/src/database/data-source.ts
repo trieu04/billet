@@ -10,8 +10,10 @@ import { UserSettingsEntity } from '../modules/user/entities/user-settings.entit
 import { CategoryEntity } from '../modules/category/entities/category.entity'
 import { MediaAssetEntity } from '../modules/media/entities/media-asset.entity'
 import { ExpenseEntity } from '../modules/expense/entities/expense.entity'
+import { CategoryBudgetEntity } from '../modules/budget/entities/category-budget.entity'
 import { MonthlyBudgetEntity } from '../modules/budget/entities/monthly-budget.entity'
 import { ReminderScheduleEntity } from '../modules/reminder/entities/reminder-schedule.entity'
+import { SummaryScheduleEntity } from '../modules/summary/entities/summary-schedule.entity'
 import { ExportJobEntity } from '../modules/export/entities/export-job.entity'
 import { DecisionChoiceEntity } from '../modules/recognition/entities/decision-choice.entity'
 import { ExpenseInferenceEntity } from '../modules/recognition/entities/expense-inference.entity'
@@ -40,7 +42,9 @@ const applicationDataSource = new DataSource({
     MediaAssetEntity,
     ExpenseEntity,
     MonthlyBudgetEntity,
+    CategoryBudgetEntity,
     ReminderScheduleEntity,
+    SummaryScheduleEntity,
     ExportJobEntity,
     DecisionChoiceEntity,
     ExpenseRuleEntity,

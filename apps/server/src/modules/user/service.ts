@@ -157,7 +157,18 @@ export class UsersService {
     }
     let settings = await this.settings.findOneBy({ userId })
     settings ??= this.settings.create({ userId })
-    Object.assign(settings, input)
+    // The validation pipe builds a DTO instance whose declared fields exist as undefined, so copy
+    // only the fields the request sent; assigning the rest would wipe stored values.
+    const { checklistDismissed, introCompleted, ...fields } = input
+    const sent = Object.entries(fields).filter(([, value]) => value !== undefined)
+    Object.assign(settings, Object.fromEntries(sent))
+    // One-time onboarding marks keep the first time they were set; false clears them.
+    if (introCompleted !== undefined)
+      settings.introCompletedAt = introCompleted ? (settings.introCompletedAt ?? new Date()) : null
+    if (checklistDismissed !== undefined)
+      settings.checklistDismissedAt = checklistDismissed
+        ? (settings.checklistDismissedAt ?? new Date())
+        : null
     if (!settings.reminderEnabled) settings.reminderTime = null
     if (settings.reminderEnabled && !settings.reminderTime)
       throw new ConflictException('Reminder time is required when reminders are enabled')
@@ -235,6 +246,11 @@ export class UsersService {
       ruleLearningEnabled: settings.ruleLearningEnabled,
       suggestionLocationEnabled: settings.suggestionLocationEnabled,
       budgetCycleStartDay: settings.budgetCycleStartDay,
+      budgetAlertsEnabled: settings.budgetAlertsEnabled,
+      summaryEnabled: settings.summaryEnabled,
+      notificationAmountsHidden: settings.notificationAmountsHidden,
+      introCompletedAt: settings.introCompletedAt?.toISOString() ?? null,
+      checklistDismissedAt: settings.checklistDismissedAt?.toISOString() ?? null,
     }
   }
 
