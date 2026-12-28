@@ -148,6 +148,17 @@ final class CameraHardware: NSObject, @unchecked Sendable, AVCapturePhotoCapture
             self.pending = nil
         }
     }
+
+    /// Always the last call. A capture that was cut short, by a phone call for example, may get no
+    /// photo before it.
+    func photoOutput(
+        _ output: AVCapturePhotoOutput, didFinishCaptureFor resolvedSettings: AVCaptureResolvedPhotoSettings, error: Error?
+    ) {
+        queue.async {
+            self.pending?.resume(throwing: error ?? CocoaError(.fileReadCorruptFile))
+            self.pending = nil
+        }
+    }
 }
 
 struct CameraPreview: UIViewRepresentable {

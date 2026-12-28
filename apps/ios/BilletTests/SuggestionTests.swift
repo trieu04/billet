@@ -379,13 +379,14 @@ struct SuggestionSessionTests {
         confidence: 0.8)
 
     private func session(
-        rules: [SuggestionRule] = [parkingRule], features: SuggestionFeatures = .init(suggestions: true), allowsPhoto: Bool? = true
+        rules: [SuggestionRule] = [parkingRule], features: SuggestionFeatures = .init(suggestions: true), allowsPhoto: Bool? = true,
+        waited: TimeInterval = 0
     ) -> SuggestionSession {
         let snapshot = SuggestionSnapshot(
             rules: rules, decisionImage: .init(maxEdgePx: 1024, quality: 0.6, retryQuality: 0.45, targetBytes: 150_000, maxBytes: 400_000),
             features: features)
         return SuggestionSession(
-            generation: 1, photo: URL(filePath: "/photo.jpg"), capturedAt: harness.start, snapshot: snapshot,
+            generation: 1, photo: URL(filePath: "/photo.jpg"), capturedAt: harness.start.addingTimeInterval(-waited), snapshot: snapshot,
             allowsPhoto: allowsPhoto, services: harness.services())
     }
 
@@ -477,6 +478,15 @@ struct SuggestionSessionTests {
         session.answerConsent(true)
         await settle()
         #expect(!session.needsConsent && harness.image.calls == 0)
+    }
+
+    @Test func readsASharedPhotoThatWaited() async {
+        let session = session(waited: 3600)
+        session.start()
+        harness.ocr.answer([OCRLine(text: "Tổng cộng 58.000")])
+        await until { session.ocr == .done }
+        #expect(session.draft.values[.amountMinor] == "58000")
+        session.cancel()
     }
 
     @Test func endsWithTheBudget() async {

@@ -51,6 +51,12 @@ final class Session {
         user = try? await api.send(.get, "/auth/me")
     }
 
+    /// After the profile changed.
+    func refreshUser() async {
+        guard let next: User = try? await api.send(.get, "/auth/me"), user?.id == next.id else { return }
+        user = next
+    }
+
     func login(identifier: String, password: String) async throws {
         try await authenticate("/auth/login", ["identifier": identifier.trimmed, "password": password])
     }

@@ -28,18 +28,18 @@ enum AmountInput {
     }
 }
 
-/// Keeps one idempotency key for as long as the form's content stays the same, so a retry after a
-/// lost response cannot create the expense twice.
-struct SaveAttempt<Content: Hashable> {
-    private var content: Content?
-    private var key = ""
+/// Sends the same body, with one idempotency key, for as long as the form's content stays the same.
+/// A retry after a lost response then neither creates the expense twice nor is refused because a
+/// suggestion arrived in between: the server compares the whole body behind a key.
+struct SaveAttempt<Content: Hashable, Body> {
+    private var last: (content: Content, body: Body)?
 
-    mutating func key(for content: Content) -> String {
-        if content != self.content {
-            self.content = content
-            key = "mobile-\(Int64(Date().timeIntervalSince1970 * 1000))-\(UUID().uuidString.prefix(8).lowercased())"
-        }
-        return key
+    mutating func body(for content: Content, _ make: (_ key: String) -> Body) -> Body {
+        if let last, last.content == content { return last.body }
+        let key = "mobile-\(Int64(Date().timeIntervalSince1970 * 1000))-\(UUID().uuidString.prefix(8).lowercased())"
+        let body = make(key)
+        last = (content, body)
+        return body
     }
 }
 

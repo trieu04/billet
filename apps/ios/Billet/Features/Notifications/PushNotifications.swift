@@ -63,10 +63,11 @@ final class PushNotifications: NSObject {
         return permission
     }
 
-    /// Needs the session, so it runs before signing out.
+    /// Needs the session, so it runs before signing out. An earlier launch may have registered the
+    /// device, so the token counts even when this one has not.
     func unregister() async {
         isSignedIn = false
-        guard let value = registered else { return }
+        guard isActive, let value = registered ?? token ?? Messaging.messaging().fcmToken else { return }
         registered = nil
         try? await api.perform(.delete, "/notifications/devices", body: .json(["token": value]))
     }

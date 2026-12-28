@@ -16,7 +16,7 @@ struct CaptureReviewScreen: View {
     @State private var error: String?
     @State private var confirmingClose = false
     @State private var uploadedID: String?
-    @State private var attempt = SaveAttempt<Fingerprint>()
+    @State private var attempt = SaveAttempt<Fingerprint, CreateExpense>()
     /// A machine amount leaves the draft when the user types over it; it stays on offer.
     @State private var machineAmount: (value: String, label: String?)?
 
@@ -193,19 +193,22 @@ struct CaptureReviewScreen: View {
             amount: amount.value, caption: caption.nonBlank, merchant: draft.values[.merchant]?.nonBlank,
             location: location.text.nonBlank, category: category, latitude: location.place?.latitude,
             longitude: location.place?.longitude, occurredAt: time.wrappedValue)
-        var body = CreateExpense(
-            amountMinor: amount, occurredAt: content.occurredAt, categoryId: category, caption: content.caption,
-            merchant: content.merchant, location: content.location, latitude: content.latitude,
-            longitude: content.longitude, idempotencyKey: attempt.key(for: content))
-        if let extra = session.savePayload {
-            body.inferenceId = extra.inferenceId
-            body.imageType = extra.imageType
-            body.personalChoiceId = extra.personalChoiceId
-            body.placeKey = extra.placeKey
-            body.merchantKey = extra.merchantKey
-            body.fieldProvenance = extra.fieldProvenance
-            // The fallback category was nobody's suggestion.
-            if category != draft.values[.categoryId] { body.fieldProvenance?["categoryId"] = nil }
+        var body = attempt.body(for: content) { key in
+            var body = CreateExpense(
+                amountMinor: amount, occurredAt: content.occurredAt, categoryId: category, caption: content.caption,
+                merchant: content.merchant, location: content.location, latitude: content.latitude,
+                longitude: content.longitude, idempotencyKey: key)
+            if let extra = session.savePayload {
+                body.inferenceId = extra.inferenceId
+                body.imageType = extra.imageType
+                body.personalChoiceId = extra.personalChoiceId
+                body.placeKey = extra.placeKey
+                body.merchantKey = extra.merchantKey
+                body.fieldProvenance = extra.fieldProvenance
+                // The fallback category was nobody's suggestion.
+                if category != draft.values[.categoryId] { body.fieldProvenance?["categoryId"] = nil }
+            }
+            return body
         }
         stage = "Đang tải ảnh…"
         Task {

@@ -46,9 +46,10 @@ struct ExpenseDetailScreen: View {
                 ToolbarItem(placement: .primaryAction) { Button("Sửa") { editing = Edit() } }
             }
         }
+        .refreshable { await load() }
         .task { await load() }
         .task { if categories.all.isEmpty { await categories.refresh() } }
-        .fullScreenCover(item: $editing, onDismiss: router.editorDidClose) { edit in
+        .fullScreenCover(item: $editing, onDismiss: editorDidClose) { edit in
             if let expense = loader.value {
                 ExpenseEditScreen(expense: expense, initialField: edit.field) { updated in
                     loader.value = updated
@@ -131,6 +132,12 @@ struct ExpenseDetailScreen: View {
     }
 
     private func load() async { await loader.load { try await api.expense(id) } }
+
+    /// Loads again because a save fails for good when another device changed the expense first.
+    private func editorDidClose() {
+        router.editorDidClose()
+        Task { await load() }
+    }
 
     private func delete(_ expense: Expense) {
         deleting = true

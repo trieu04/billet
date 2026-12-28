@@ -20,8 +20,9 @@ struct SuggestionServices {
 }
 
 /// Suggestions for one photo. Text recognition, the decision request and the place key run side by
-/// side and feed one draft, within a budget counted from the moment the photo exists. The decision
-/// request is the only thing that sends the photo to the AI provider, and it needs consent.
+/// side and feed one draft, within a budget counted from the moment the app has the photo: a shared
+/// one may have waited for hours. The decision request is the only thing that sends the photo to the
+/// AI provider, and it needs consent.
 @MainActor @Observable
 final class SuggestionSession {
     static let budget = 8.0
@@ -65,7 +66,7 @@ final class SuggestionSession {
         self.photo = photo
         hasPhoto = photo != nil
         self.capturedAt = capturedAt
-        budgetStart = capturedAt
+        budgetStart = services.now()
         self.snapshot = snapshot
         self.allowsPhoto = allowsPhoto
         self.services = services

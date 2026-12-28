@@ -150,12 +150,14 @@ actor APIClient {
                 signOutLocally()
                 return false
             }
-            // A logout that finished meanwhile must not be undone.
-            guard tokens.load()?.refresh == refresh else { return tokens.load() != nil }
+            // A logout that finished meanwhile must not be undone, and another account that signed
+            // in since must not get this request.
+            guard tokens.load()?.refresh == refresh else { return false }
             tokens.save(AuthTokens(access: response.accessToken, refresh: next))
             return true
         } catch let error as APIError where (400..<500).contains(error.status) && error.status != 429 {
-            signOutLocally()
+            // The rejection says nothing about an account that signed in since.
+            if tokens.load()?.refresh == refresh { signOutLocally() }
             return false
         }
     }

@@ -3,6 +3,7 @@ import SwiftUI
 struct ProfileSettings: View {
     @Environment(\.apiClient) private var api
     @Environment(\.dismiss) private var dismiss
+    @Environment(Session.self) private var session
     @State private var profile = Loader<Profile>()
     @State private var name = ""
     @State private var action = FormAction()
@@ -41,6 +42,7 @@ struct ProfileSettings: View {
     private func save() {
         action.run("Không thể cập nhật hồ sơ") {
             try await api.perform(.patch, "/profile", body: .json(["displayName": name.trimmed]))
+            await session.refreshUser()
             Haptics.success()
             dismiss()
         }

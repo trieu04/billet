@@ -19,11 +19,14 @@ struct CaptureTests {
         for text in ["1250", "012", "1.250"] { #expect(AmountInput.suggestions(typed: text, machine: []).isEmpty) }
     }
 
-    @Test func oneKeyPerContent() {
-        var attempt = SaveAttempt<String>()
-        let first = attempt.key(for: "a")
-        #expect(attempt.key(for: "a") == first)
-        #expect(attempt.key(for: "b") != first)
+    @Test func aRetrySendsTheSameBody() {
+        struct Body: Equatable { var key: String; var inference: String? }
+        var attempt = SaveAttempt<String, Body>()
+        let first = attempt.body(for: "a") { Body(key: $0) }
+        // The decision arrived after the first try; the server would refuse another body for this key.
+        #expect(attempt.body(for: "a") { Body(key: $0, inference: "77") } == first)
+        let changed = attempt.body(for: "b") { Body(key: $0, inference: "77") }
+        #expect(changed.key != first.key && changed.inference == "77")
     }
 
     @Test func savedExpensesJoinTheJournalOnce() {

@@ -144,6 +144,30 @@ struct APIClientTests {
         #expect(tokens.load() == AuthTokens(access: "new", refresh: "r2"))
     }
 
+    /// The first account's refresh is answered only after a second account signed in.
+    @Test(arguments: [401, 200])
+    func aLateRefreshLeavesTheNextAccountAlone(status: Int) async throws {
+        let next = AuthTokens(access: "b", refresh: "rb")
+        let tokens = MemoryTokens(.init(access: "a", refresh: "ra"))
+        let counter = Counter()
+        StubProtocol.handler = { request in
+            counter.add(request.value(forHTTPHeaderField: "Authorization") ?? "none")
+            guard request.url!.path.hasSuffix("/auth/refresh") else { return (401, "") }
+            tokens.save(next)
+            return (status, status == 200 ? #"{"accessToken":"a2","refreshToken":"ra2","user":\#(Self.user)}"# : "")
+        }
+        await #expect(throws: APIError.self) { try await client(tokens).perform(.post, "/expenses") }
+        #expect(tokens.load() == next)
+        #expect(counter["Bearer b"] == 0, "The first account's request must not reach the second account")
+    }
+
+    @Test func showsTheNewNameAfterAProfileChange() async {
+        let session = await restore(MemoryTokens(.init(access: "saved", refresh: nil))) { _ in (200, Self.user) }
+        StubProtocol.handler = { _ in (200, Self.user.replacingOccurrences(of: "\"User\"", with: "\"Bình\"")) }
+        await session.refreshUser()
+        #expect(session.user?.displayName == "Bình")
+    }
+
     @Test func showsTheServersMessage() async {
         StubProtocol.handler = { _ in (400, #"{"message":["Một","Hai"]}"#) }
         await #expect(throws: APIError(message: "Một\nHai", status: 400)) {

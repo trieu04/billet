@@ -18,6 +18,8 @@ final class AppModel {
     let appearance = AppearanceController()
     /// A tapped notification waits here until someone is signed in and the app is unlocked.
     private var pendingRoute: NotificationRoute?
+    /// The day the screens were last loaded for.
+    private var shownDay = LocalDay.today
 
     init() {
         #if DEBUG
@@ -65,6 +67,11 @@ final class AppModel {
 
     func becameActive() async {
         arrivals.check()
+        // Kept in memory overnight, the screens would call yesterday's figures today's.
+        if shownDay != .today {
+            shownDay = .today
+            router.dataChanged()
+        }
         lock.refreshAvailability()
         if session.isSignedIn { await lock.unlockOnReturn() }
         await push.refresh()
