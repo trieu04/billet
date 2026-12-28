@@ -10,12 +10,7 @@ export interface PushMessage {
   title: string
   body: string
   data?: Record<string, string>
-  /** iOS notification category, which adds the action buttons registered by the app. */
-  category?: string
 }
-
-/** Android channel the app creates at startup; FCM falls back to its own channel without it. */
-export const DEFAULT_ANDROID_CHANNEL_ID = 'default'
 
 @Injectable()
 export class PushNotificationsService implements OnModuleInit {
@@ -64,11 +59,6 @@ export class PushNotificationsService implements OnModuleInit {
           tokens: batch.map((device) => device.token),
           notification: { title: message.title, body: message.body },
           data: message.data,
-          // High priority lets the app's message handler start while it is in the background.
-          android: { priority: 'high', notification: { channelId: DEFAULT_ANDROID_CHANNEL_ID } },
-          ...(message.category
-            ? { apns: { payload: { aps: { category: message.category } } } }
-            : {}),
         })
         const invalidIds = response.responses.flatMap((result, index) =>
           !result.success && isInvalidToken(result.error?.code) ? [batch[index].id] : [],

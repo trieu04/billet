@@ -47,8 +47,6 @@ export class ExpenseEntity extends SoftDeleteBaseEntity {
   @Column({ type: 'varchar', length: 7, nullable: true }) placeKey: string | null
   /** Merchant name without diacritics, lowercase (normalized by the server). */
   @Column({ type: 'varchar', length: 160, nullable: true }) merchantKey: string | null
-  /** Normalized caption, merchant and location for search; see `expense/search.ts`. */
-  @Column({ type: 'varchar', length: 900, nullable: true }) searchKey: string | null
   @Column({ type: 'jsonb', default: () => "'{}'::jsonb" }) fieldProvenance: Record<
     string,
     FieldProvenanceRecord

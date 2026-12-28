@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common'
 import { TypeOrmModule } from '@nestjs/typeorm'
 import { AuthModule } from '../auth/module'
-import { BudgetModule } from '../budget/module'
 import { CategoryModule } from '../category/module'
 import { MediaModule } from '../media/module'
 import { RealtimeModule } from '../realtime/module'
@@ -13,7 +12,6 @@ import { ExpenseService } from './service'
   imports: [
     TypeOrmModule.forFeature([ExpenseEntity]),
     AuthModule,
-    BudgetModule,
     CategoryModule,
     MediaModule,
     RealtimeModule,

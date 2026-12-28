@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common'
 import { InjectRepository } from '@nestjs/typeorm'
 import { DataSource, LessThanOrEqual, Repository } from 'typeorm'
-import { CategoryService } from '../category/service'
 import { UserSettingsEntity } from '../user/entities/user-settings.entity'
 import {
   type BudgetCycle,
@@ -14,31 +13,20 @@ import {
   startOfLocalDay,
   todayPace,
 } from './cycle'
-import type { BudgetCategoryDto, BudgetOverviewResponseDto, BudgetTodayDto } from './dto'
-import { CategoryBudgetEntity } from './entities/category-budget.entity'
+import type { BudgetOverviewResponseDto, BudgetTodayDto } from './dto'
 import { MonthlyBudgetEntity } from './entities/monthly-budget.entity'
 
 const DEFAULT_TIMEZONE = 'Asia/Ho_Chi_Minh'
 
 type AccountCycleSettings = { timezone: string; startDay: number }
 
-type CategoryLimitRow = {
-  category_id: string
-  limit_minor: string
-  effective_from: string
-  spent: string
-}
-
 @Injectable()
 export class BudgetService {
   constructor(
     @InjectRepository(MonthlyBudgetEntity)
     private readonly budgets: Repository<MonthlyBudgetEntity>,
-    @InjectRepository(CategoryBudgetEntity)
-    private readonly categoryBudgets: Repository<CategoryBudgetEntity>,
     @InjectRepository(UserSettingsEntity)
     private readonly settings: Repository<UserSettingsEntity>,
-    private readonly categories: CategoryService,
     private readonly db: DataSource,
   ) {}
 
@@ -51,24 +39,6 @@ export class BudgetService {
   /** Removes the limit from cycle `month` on; earlier cycles keep theirs. */
   async clear(userId: string, month: string, currency: string) {
     await this.writeMarker(userId, month, currency, null)
-    return this.overview(userId, month, currency)
-  }
-
-  /** Sets a category limit for cycle `month` and every later cycle until the next change. */
-  async setCategory(
-    userId: string,
-    categoryId: string,
-    month: string,
-    currency: string,
-    limitMinor: string,
-  ) {
-    await this.writeCategoryMarker(userId, categoryId, month, currency, limitMinor)
-    return this.overview(userId, month, currency)
-  }
-
-  /** Removes a category limit from cycle `month` on; earlier cycles keep theirs. */
-  async clearCategory(userId: string, categoryId: string, month: string, currency: string) {
-    await this.writeCategoryMarker(userId, categoryId, month, currency, null)
     return this.overview(userId, month, currency)
   }
 
@@ -88,7 +58,7 @@ export class BudgetService {
     const todayFrom = startOfLocalDay(today, timezone)
     const todayTo = startOfLocalDay(addDays(today, 1), timezone)
 
-    const [marker, totals, categoryRows] = await Promise.all([
+    const [marker, totals] = await Promise.all([
       this.budgets.findOne({
         where: { userId, currency, month: LessThanOrEqual(`${cycle.key}-01`) },
         order: { month: 'DESC' },
@@ -100,27 +70,6 @@ export class BudgetService {
         FROM expenses
         WHERE user_id=$1 AND currency=$2 AND deleted_at IS NULL AND occurred_at >= $3 AND occurred_at < $4`,
         [userId, currency, from, to, todayFrom, todayTo],
-      ),
-      // Latest marker per category at or before this cycle; archived categories are skipped.
-      this.db.query<CategoryLimitRow[]>(
-        `WITH limits AS (
-          SELECT DISTINCT ON (cb.category_id) cb.category_id, cb.limit_minor, cb.effective_month
-          FROM category_budgets cb
-          JOIN categories c ON c.id = cb.category_id AND c.active
-            AND (c.user_id IS NULL OR c.user_id = cb.user_id)
-          WHERE cb.user_id=$1 AND cb.currency=$2 AND cb.effective_month <= $3::date
-          ORDER BY cb.category_id, cb.effective_month DESC
-        )
-        SELECT l.category_id::text category_id, l.limit_minor::text limit_minor,
-          to_char(l.effective_month, 'YYYY-MM') effective_from,
-          coalesce(sum(e.amount_minor),0)::text spent
-        FROM limits l
-        LEFT JOIN expenses e ON e.category_id = l.category_id AND e.user_id=$1 AND e.currency=$2
-          AND e.deleted_at IS NULL AND e.occurred_at >= $4 AND e.occurred_at < $5
-        WHERE l.limit_minor IS NOT NULL
-        GROUP BY l.category_id, l.limit_minor, l.effective_month
-        ORDER BY l.category_id`,
-        [userId, currency, `${cycle.key}-01`, from, to],
       ),
     ])
     const spent = BigInt(totals[0]?.spent ?? '0')
@@ -149,34 +98,7 @@ export class BudgetService {
             today: BigInt(totals[0]?.today ?? '0'),
           })
         : null,
-      categories: categoryRows.map(toCategoryDto),
     }
-  }
-
-  private async writeCategoryMarker(
-    userId: string,
-    categoryId: string,
-    month: string,
-    currency: string,
-    limitMinor: string | null,
-  ) {
-    // Only the user's own or system categories can carry a limit.
-    const category = await this.categories.resolve(userId, categoryId)
-    const effectiveMonth = `${month}-01`
-    let row = await this.categoryBudgets.findOneBy({
-      userId,
-      categoryId: category.id,
-      currency,
-      effectiveMonth,
-    })
-    row ??= this.categoryBudgets.create({
-      userId,
-      categoryId: category.id,
-      currency,
-      effectiveMonth,
-    })
-    row.limitMinor = limitMinor
-    await this.categoryBudgets.save(row)
   }
 
   private async writeMarker(
@@ -201,18 +123,6 @@ export class BudgetService {
       timezone: row?.timezone || DEFAULT_TIMEZONE,
       startDay: row && isValidCycleStartDay(row.budgetCycleStartDay) ? row.budgetCycleStartDay : 1,
     }
-  }
-}
-
-function toCategoryDto(row: CategoryLimitRow): BudgetCategoryDto {
-  const limit = BigInt(row.limit_minor)
-  const spent = BigInt(row.spent)
-  return {
-    categoryId: row.category_id,
-    limitMinor: limit.toString(),
-    effectiveFrom: row.effective_from,
-    spentMinor: spent.toString(),
-    remainingMinor: (limit - spent).toString(),
   }
 }
 

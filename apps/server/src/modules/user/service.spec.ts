@@ -4,8 +4,6 @@ import type { UserEntity } from './entities/user.entity'
 import { JwtService } from '@nestjs/jwt'
 import { BadRequestException } from '@nestjs/common'
 import { UsersService } from './service'
-import { plainToInstance } from 'class-transformer'
-import { UpdateSettingsDto } from './dto'
 
 const storage = { put: jest.fn(), open: jest.fn(), delete: jest.fn() }
 const jwt = new JwtService({ secret: 'test-secret-that-is-long-enough' }) as JwtService
@@ -78,8 +76,6 @@ describe('UsersService settings', () => {
       suggestionsEnabled: true,
       ruleLearningEnabled: true,
       suggestionLocationEnabled: false,
-      introCompletedAt: null,
-      checklistDismissedAt: null,
     })
     expect(settings.findOneBy).toHaveBeenCalledTimes(2)
   })
@@ -157,90 +153,6 @@ describe('UsersService settings', () => {
       suggestionLocationEnabled: true,
     })
   })
-
-  it('updates and returns the budget settings', async () => {
-    const persisted = {
-      id: '7',
-      userId: '1',
-      defaultCurrency: 'VND',
-      timezone: 'Asia/Ho_Chi_Minh',
-      locale: 'vi',
-      appearance: Appearance.System,
-      reminderEnabled: false,
-      reminderTime: null,
-      budgetCycleStartDay: 1,
-      budgetAlertsEnabled: true,
-      summaryEnabled: false,
-      notificationAmountsHidden: false,
-    } as UserSettingsEntity
-    const settings = {
-      findOneBy: jest.fn().mockResolvedValue(persisted),
-      save: jest.fn().mockImplementation(async (value: UserSettingsEntity) => value),
-      create: jest.fn(),
-    }
-    const service = new UsersService(
-      {} as Repository<UserEntity>,
-      settings as unknown as Repository<UserSettingsEntity>,
-      {} as DataSource,
-      storage,
-      jwt,
-    )
-
-    const result = await service.updateSettings('1', {
-      budgetCycleStartDay: 27,
-      budgetAlertsEnabled: false,
-      summaryEnabled: true,
-      notificationAmountsHidden: true,
-    })
-
-    expect(result).toMatchObject({
-      budgetCycleStartDay: 27,
-      budgetAlertsEnabled: false,
-      summaryEnabled: true,
-      notificationAmountsHidden: true,
-    })
-  })
-})
-
-describe('UsersService partial settings update', () => {
-  it('keeps fields the request leaves out, as the validation pipe builds the DTO', async () => {
-    const persisted = {
-      id: '7',
-      userId: '1',
-      defaultCurrency: 'VND',
-      timezone: 'Asia/Ho_Chi_Minh',
-      locale: 'vi',
-      appearance: Appearance.System,
-      reminderEnabled: true,
-      reminderTime: '23:22:00',
-      summaryEnabled: false,
-    } as UserSettingsEntity
-    const settings = {
-      findOneBy: jest.fn().mockResolvedValue(persisted),
-      save: jest.fn().mockImplementation(async (value: UserSettingsEntity) => value),
-      create: jest.fn(),
-    }
-    const service = new UsersService(
-      {} as Repository<UserEntity>,
-      settings as unknown as Repository<UserSettingsEntity>,
-      {} as DataSource,
-      storage,
-      jwt,
-    )
-    // Declared class fields exist on the instance as undefined until the body sets them.
-    const input = plainToInstance(UpdateSettingsDto, { summaryEnabled: true })
-
-    const result = await service.updateSettings('1', input)
-
-    expect(settings.save).toHaveBeenCalledWith(
-      expect.objectContaining({ reminderEnabled: true, reminderTime: '23:22:00' }),
-    )
-    expect(result).toMatchObject({
-      reminderEnabled: true,
-      reminderTime: '23:22',
-      summaryEnabled: true,
-    })
-  })
 })
 
 describe('UsersService account deletion', () => {
@@ -307,45 +219,5 @@ describe('UsersService account deletion', () => {
     expect(users.delete).not.toHaveBeenCalled()
     expect(dataSource.query).not.toHaveBeenCalled()
     expect(storage.delete).not.toHaveBeenCalled()
-  })
-
-  it('records onboarding marks once and clears them on false', async () => {
-    const firstDone = new Date('2026-12-01T02:00:00Z')
-    const persisted = {
-      id: '7',
-      userId: '1',
-      reminderEnabled: false,
-      reminderTime: null,
-      introCompletedAt: firstDone,
-      checklistDismissedAt: null,
-    } as unknown as UserSettingsEntity
-    const settings = {
-      findOneBy: jest.fn().mockResolvedValue(persisted),
-      save: jest.fn().mockImplementation(async (value: UserSettingsEntity) => value),
-      create: jest.fn(),
-    }
-    const service = new UsersService(
-      {} as Repository<UserEntity>,
-      settings as unknown as Repository<UserSettingsEntity>,
-      {} as DataSource,
-      storage,
-      jwt,
-    )
-
-    const result = await service.updateSettings(
-      '1',
-      plainToInstance(UpdateSettingsDto, { introCompleted: true, checklistDismissed: true }),
-    )
-
-    expect(result.introCompletedAt).toBe(firstDone.toISOString())
-    expect(result.checklistDismissedAt).not.toBeNull()
-    expect(persisted).not.toHaveProperty('introCompleted')
-
-    const cleared = await service.updateSettings(
-      '1',
-      plainToInstance(UpdateSettingsDto, { checklistDismissed: false }),
-    )
-    expect(cleared.checklistDismissedAt).toBeNull()
-    expect(cleared.introCompletedAt).toBe(firstDone.toISOString())
   })
 })

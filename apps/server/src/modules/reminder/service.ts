@@ -71,8 +71,6 @@ export class ReminderService implements OnModuleInit, OnModuleDestroy {
       body: 'Bạn có khoản chi nào muốn lưu vào Billet không?',
       metadata: { localDate },
       deduplicationKey: `journal-reminder:${localDate}`,
-      route: '/capture',
-      category: 'journal-reminder',
     })
     schedule.lastLocalDate = localDate
     schedule.nextRunAt = nextOccurrence(

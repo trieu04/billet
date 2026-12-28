@@ -1,8 +1,6 @@
 // Server port of apps/expo/features/suggestion/keys.ts. Both sides must agree byte for byte; the
 // shared vectors in apps/expo/features/suggestion/test-vectors.json are the source of truth.
 
-import { normalizeText } from '../../../shared/text/normalize'
-
 const GEOHASH_ALPHABET = '0123456789bcdefghjkmnpqrstuvwxyz'
 
 export const PLACE_KEY_PRECISION = 7
@@ -71,9 +69,18 @@ export function isPlaceKey(value: unknown): value is string {
 
 export const PLACE_KEY_REGEX = PLACE_KEY_PATTERN
 
+const COMBINING_MARKS = /\p{M}+/gu
+
+/** Lowercase, Vietnamese diacritics removed (including `đ` to `d`). Keeps punctuation. */
+export function stripDiacritics(value: string): string {
+  return value.normalize('NFD').replace(COMBINING_MARKS, '').replace(/đ/gi, 'd').toLowerCase()
+}
+
 /** Merchant name without diacritics, lowercase, punctuation and whitespace collapsed to one space. */
 export function normalizeMerchantKey(name: string): string {
-  return normalizeText(name)
+  return stripDiacritics(name)
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
 }
 
 /** Same as `normalizeMerchantKey`, but `null` when nothing remains. */

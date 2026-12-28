@@ -1,29 +1,15 @@
-import { NotFoundException } from '@nestjs/common'
 import type { DataSource, FindOperator, Repository } from 'typeorm'
-import type { CategoryService } from '../category/service'
 import type { UserSettingsEntity } from '../user/entities/user-settings.entity'
-import type { CategoryBudgetEntity } from './entities/category-budget.entity'
 import type { MonthlyBudgetEntity } from './entities/monthly-budget.entity'
 import { BudgetService } from './service'
 
 type Marker = Pick<MonthlyBudgetEntity, 'userId' | 'month' | 'currency' | 'limitMinor'>
 type Totals = { spent: string; before_today: string; today: string }
-type CategoryMarker = Pick<
-  CategoryBudgetEntity,
-  'userId' | 'categoryId' | 'currency' | 'effectiveMonth' | 'limitMinor'
->
-type CategoryRow = {
-  category_id: string
-  limit_minor: string
-  effective_from: string
-  spent: string
-}
 
 function setup(input: {
   settings?: { timezone: string; budgetCycleStartDay: number } | null
   markers?: Marker[]
   totals?: Totals
-  categoryRows?: CategoryRow[]
 }) {
   const markers: Marker[] = [...(input.markers ?? [])]
   const budgets = {
@@ -67,45 +53,16 @@ function setup(input: {
       ),
   }
   const db = {
-    query: jest.fn(async (sql: string, _params?: unknown[]) =>
-      sql.includes('category_budgets')
-        ? (input.categoryRows ?? [])
-        : [input.totals ?? { spent: '0', before_today: '0', today: '0' }],
-    ),
-  }
-  const categoryMarkers: CategoryMarker[] = []
-  const categoryBudgets = {
-    findOneBy: jest.fn(
-      async (where: Omit<CategoryMarker, 'limitMinor'>) =>
-        categoryMarkers.find(
-          (row) =>
-            row.userId === where.userId &&
-            row.categoryId === where.categoryId &&
-            row.currency === where.currency &&
-            row.effectiveMonth === where.effectiveMonth,
-        ) ?? null,
-    ),
-    create: jest.fn((row: Omit<CategoryMarker, 'limitMinor'>) => ({ ...row, limitMinor: null })),
-    save: jest.fn(async (row: CategoryMarker) => {
-      if (!categoryMarkers.includes(row)) categoryMarkers.push(row)
-      return row
-    }),
-  }
-  // Category 3 is the user's own; anything else is someone else's or archived.
-  const categories = {
-    resolve: jest.fn(async (_userId: string, id: string) => {
-      if (id !== '3') throw new NotFoundException('Category not found')
-      return { id, name: 'Ăn uống' }
-    }),
+    query: jest
+      .fn()
+      .mockResolvedValue([input.totals ?? { spent: '0', before_today: '0', today: '0' }]),
   }
   const service = new BudgetService(
     budgets as unknown as Repository<MonthlyBudgetEntity>,
-    categoryBudgets as unknown as Repository<CategoryBudgetEntity>,
     settings as unknown as Repository<UserSettingsEntity>,
-    categories as unknown as CategoryService,
     db as unknown as DataSource,
   )
-  return { service, budgets, db, markers, categoryMarkers, categories }
+  return { service, budgets, db, markers }
 }
 
 // 15/12/2026 10:00 in Vietnam.
@@ -147,7 +104,6 @@ describe('BudgetService.overview', () => {
         overMinor: '0',
         state: 'near',
       },
-      categories: [],
     })
     expect(db.query).toHaveBeenCalledWith(expect.any(String), [
       '1',
@@ -231,72 +187,5 @@ describe('BudgetService.set', () => {
     expect(markers).toEqual([
       { userId: '1', month: '2026-12-01', currency: 'VND', limitMinor: '2000' },
     ])
-  })
-})
-
-describe('BudgetService category limits', () => {
-  it('reports spending against each category limit in effect', async () => {
-    const { service, db } = setup({
-      categoryRows: [
-        { category_id: '3', limit_minor: '3000000', effective_from: '2026-10', spent: '2040000' },
-        { category_id: '7', limit_minor: '1000000', effective_from: '2026-12', spent: '1040000' },
-      ],
-    })
-    const overview = await service.overview('1', '2026-12', 'VND', NOW)
-    expect(overview.categories).toEqual([
-      {
-        categoryId: '3',
-        limitMinor: '3000000',
-        effectiveFrom: '2026-10',
-        spentMinor: '2040000',
-        remainingMinor: '960000',
-      },
-      {
-        categoryId: '7',
-        limitMinor: '1000000',
-        effectiveFrom: '2026-12',
-        spentMinor: '1040000',
-        remainingMinor: '-40000',
-      },
-    ])
-    const categoryCall = db.query.mock.calls.find(([sql]) => sql.includes('category_budgets'))
-    expect(categoryCall?.[1]).toEqual([
-      '1',
-      'VND',
-      '2026-12-01',
-      new Date('2026-11-30T17:00:00.000Z'),
-      new Date('2026-12-31T17:00:00.000Z'),
-    ])
-  })
-
-  it('writes one marker per category and cycle, and a null marker to remove it', async () => {
-    const { service, categoryMarkers } = setup({})
-    await service.setCategory('1', '3', '2026-12', 'VND', '3000000')
-    await service.setCategory('1', '3', '2026-12', 'VND', '2500000')
-    await service.clearCategory('1', '3', '2027-02', 'VND')
-    expect(categoryMarkers).toEqual([
-      {
-        userId: '1',
-        categoryId: '3',
-        currency: 'VND',
-        effectiveMonth: '2026-12-01',
-        limitMinor: '2500000',
-      },
-      {
-        userId: '1',
-        categoryId: '3',
-        currency: 'VND',
-        effectiveMonth: '2027-02-01',
-        limitMinor: null,
-      },
-    ])
-  })
-
-  it('refuses a category the account cannot use', async () => {
-    const { service, categoryMarkers } = setup({})
-    await expect(service.setCategory('1', '9', '2026-12', 'VND', '1000')).rejects.toBeInstanceOf(
-      NotFoundException,
-    )
-    expect(categoryMarkers).toEqual([])
   })
 })
