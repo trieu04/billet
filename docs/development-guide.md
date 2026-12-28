@@ -73,7 +73,7 @@ pnpm dev           # start Metro on port 6703; open the project from the install
 Run `pnpm prebuild` again after adding a native dependency, changing a config plugin in `app.json`, or editing `modules/billet-ocr`. Use `pnpm prebuild --clean` to regenerate the native folders from scratch (this discards local edits inside `ios/` and `android/`).
 
 - Expo Go still works with `pnpm --dir apps/expo start:go` (the Docker Compose Expo service also starts in Expo Go mode). Expo Go and the web build have no OCR: that branch is skipped and suggestions come only from the server Decision API and rules, if enabled.
-- Suggestions only appear when the server enables them (`EXPENSE_DECISION_PROVIDER` other than `disabled` for the Decision API) and the account settings allow them (Profile → “Gợi ý tự động”). Manual entry always works.
+- Suggestions only appear when the server enables them (`EXPENSE_DECISION_PROVIDER` other than `disabled` for the Decision API) and the account settings allow them (Profile → “Gợi ý tự động”). Manual entry always works. The Expo app does not ask for consent to send photos yet, so the server skips the Decision API for it (`consent_required`).
 - Location is used only when the user turns on “Dùng vị trí” and has already granted Billet foreground location permission; Billet never asks for permission just to make a suggestion.
 
 ### Test Expo share intake

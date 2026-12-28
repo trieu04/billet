@@ -22,6 +22,7 @@ export interface FakeDecisionOptions {
 /** Test and benchmark adapter: configurable latency and output, honors `AbortSignal`. */
 export class FakeDecisionProvider implements DecisionProvider {
   readonly id = 'fake'
+  readonly recipient = { id: 'fake', name: 'AI thử nghiệm' }
   readonly model: string
   readonly limits: DecisionProvider['limits']
   readonly calls: DecisionInput[] = []

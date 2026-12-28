@@ -17,6 +17,7 @@ function provider(): OpenAiCompatibleDecisionProvider {
     model: 'vision-test',
     baseUrl: 'https://gateway.example.test/v1/',
     apiKey: 'secret-key',
+    recipientName: 'Example',
     maxImageBytes: 1_048_576,
     maxChoices: 64,
   })

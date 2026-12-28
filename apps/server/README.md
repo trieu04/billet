@@ -106,12 +106,25 @@ Configuration (validated at startup; `.env.example` lists all of them):
 | `EXPENSE_DECISION_MODEL`           |            | Required for `google-ai-studio` and `openai-compatible`.                                       |
 | `EXPENSE_DECISION_BASE_URL`        |            | Required for `openai-compatible`; Chat Completions base URL such as `https://host/v1`.         |
 | `EXPENSE_DECISION_API_KEY`         |            | Required for `openai-compatible`; sent as a Bearer token.                                      |
+| `EXPENSE_DECISION_RECIPIENT_NAME`  |            | Required for `openai-compatible`; company that receives the photos, as users are told.         |
 | `EXPENSE_DECISION_GOOGLE_API_KEYS` |            | Required for `google-ai-studio`; comma-separated pool, rotated per request and on HTTP 429.    |
 | `EXPENSE_DECISION_TIMEOUT_MS`      | `5000`     | Integer between 500 and 30000.                                                                 |
 | `EXPENSE_DECISION_MAX_IMAGE_BYTES` | `1048576`  | Largest compressed image accepted, 1024 to 10485760.                                           |
 
 Other adapters (`span-02`, `d1-ultra`, `jev`, `decider`, `gpt-luna-decision`) are added one by
 one in benchmark order; `DecisionProvider.id` is an open string for that reason.
+
+### Consent to send photos
+
+`GET /suggestion-config` lists in `decisionProviders` who may receive a photo (`id` and `name`).
+Clients ask the user about each one and send the ids they agreed to as `consentedProviders` with
+`POST /expense-inferences`. A photo whose list does not contain the provider in use goes nowhere:
+the response is `unavailable` with reason `consent_required`. This includes clients that do not send
+the field, such as the current Expo app.
+
+The id of an `openai-compatible` provider follows the host of its base URL and
+`EXPENSE_DECISION_RECIPIENT_NAME`, so changing either asks everyone again. To switch providers:
+check their data terms, update the privacy policy, then change the configuration.
 
 ### Decision benchmark
 

@@ -85,6 +85,7 @@ export interface DecisionConfigValues {
   model: string
   baseUrl: string
   apiKey: string
+  recipientName: string
   googleApiKeys: string[]
   timeoutMs: number
   maxImageBytes: number
@@ -98,6 +99,7 @@ export function readDecisionConfig(env: NodeJS.ProcessEnv): DecisionConfigValues
     model: env.EXPENSE_DECISION_MODEL?.trim() ?? '',
     baseUrl: env.EXPENSE_DECISION_BASE_URL?.trim() ?? '',
     apiKey: env.EXPENSE_DECISION_API_KEY?.trim() ?? '',
+    recipientName: env.EXPENSE_DECISION_RECIPIENT_NAME?.trim() ?? '',
     googleApiKeys: parseList(env.EXPENSE_DECISION_GOOGLE_API_KEYS, ''),
     timeoutMs: Number(env.EXPENSE_DECISION_TIMEOUT_MS || 5_000),
     maxImageBytes: Number(env.EXPENSE_DECISION_MAX_IMAGE_BYTES || 1_048_576),

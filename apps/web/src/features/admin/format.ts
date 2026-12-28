@@ -11,6 +11,7 @@ const REASON: Record<string, string> = {
   provider_error: 'Lỗi provider',
   invalid_output: 'Kết quả không hợp lệ',
   cancelled: 'Client đã hủy',
+  consent_required: 'Chưa đồng ý gửi ảnh cho provider',
   provider_disabled: 'Provider đang tắt',
   suggestions_disabled: 'Người dùng tắt gợi ý',
 }

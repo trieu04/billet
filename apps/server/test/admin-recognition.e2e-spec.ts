@@ -41,6 +41,7 @@ class HeaderAuthGuard implements CanActivate {
 class ScriptedProvider implements DecisionProvider {
   readonly id = 'fake'
   readonly model = 'scripted'
+  readonly recipient = { id: 'fake', name: 'Fake' }
   readonly limits = { maxImageBytes: 1_048_576, maxChoices: 64 }
   inputs: DecisionInput[] = []
   behavior: (input: DecisionInput) => Promise<DecisionOutput> = async (input) => pick(input)
@@ -186,6 +187,7 @@ describeWithDatabase('Admin recognition (e2e, database)', () => {
       await api()
         .post('/api/v1/admin/recognition/playground')
         .field('locale', 'vi-VN')
+        .field('consentedProviders', 'fake')
         .attach('image', JPEG, 'a.jpg')
         .expect(401)
       expect(provider.inputs).toHaveLength(0)
@@ -201,6 +203,7 @@ describeWithDatabase('Admin recognition (e2e, database)', () => {
         .post('/api/v1/admin/recognition/playground')
         .set('x-test-user', member)
         .field('locale', 'vi-VN')
+        .field('consentedProviders', 'fake')
         .attach('image', JPEG, 'a.jpg')
         .expect(403)
       expect(provider.inputs).toHaveLength(0)
@@ -244,6 +247,7 @@ describeWithDatabase('Admin recognition (e2e, database)', () => {
         .field('clientRequestId', `${SENTINELS.requestId}-${randomUUID()}`)
         .field('timezone', 'Asia/Ho_Chi_Minh')
         .field('locale', 'vi-VN')
+        .field('consentedProviders', 'fake')
         .attach('image', JPEG, 'a.jpg')
         .expect(200)
       expect(created.body.status).toBe('succeeded')
@@ -260,6 +264,7 @@ describeWithDatabase('Admin recognition (e2e, database)', () => {
         .field('clientRequestId', `${SENTINELS.requestId}-${randomUUID()}`)
         .field('timezone', 'UTC')
         .field('locale', 'vi-VN')
+        .field('consentedProviders', 'fake')
         .attach('image', JPEG, 'a.jpg')
         .expect(200)
       expect(skipped.body.status).toBe('disabled')
@@ -494,6 +499,7 @@ describeWithDatabase('Admin recognition (e2e, database)', () => {
           .field('clientRequestId', `${SENTINELS.requestId}-${randomUUID()}`)
           .field('timezone', 'UTC')
           .field('locale', 'vi-VN')
+          .field('consentedProviders', 'fake')
           .attach('image', JPEG, 'a.jpg')
           .expect(200)
         photoInferenceId = created.body.id
@@ -597,6 +603,7 @@ describeWithDatabase('Admin recognition (e2e, database)', () => {
         .field('clientRequestId', randomUUID())
         .field('timezone', 'UTC')
         .field('locale', 'vi-VN')
+        .field('consentedProviders', 'fake')
         .attach('image', JPEG, 'a.jpg')
         .expect(200)
       const labels = provider.inputs[0].choices.imageTypes.map((choice) => choice.label)
@@ -694,6 +701,7 @@ describeWithDatabase('Admin recognition (e2e, database)', () => {
         .post('/api/v1/admin/recognition/playground')
         .set('x-test-user', admin)
         .field('locale', 'vi-VN')
+        .field('consentedProviders', 'fake')
         .attach('image', image, name)
 
     it('decides with system choices only and stores nothing', async () => {
@@ -728,6 +736,7 @@ describeWithDatabase('Admin recognition (e2e, database)', () => {
         .post('/api/v1/admin/recognition/playground')
         .set('x-test-user', admin)
         .field('locale', 'vi-VN')
+        .field('consentedProviders', 'fake')
         .expect(400)
       await api()
         .post('/api/v1/admin/recognition/playground')

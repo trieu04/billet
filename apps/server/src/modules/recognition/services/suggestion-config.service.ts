@@ -54,6 +54,7 @@ export class SuggestionConfigService {
       defaultRules: defaults.map(toSnapshotRule),
       thresholds: { ...SUGGESTION_THRESHOLDS },
       decisionImage: { ...DECISION_IMAGE },
+      decisionProviders: this.inferences.recipients,
       features: {
         suggestions: settings.suggestionsEnabled,
         ruleLearning: settings.ruleLearningEnabled,

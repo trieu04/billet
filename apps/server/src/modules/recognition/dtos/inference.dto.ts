@@ -2,6 +2,8 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger'
 import { IsOptional, IsString, Matches, MaxLength } from 'class-validator'
 import { PLACE_KEY_REGEX } from '../utils/keys'
 
+const CONSENTED_PROVIDERS_REGEX = /^(?:[a-z0-9-]{1,64}(?:,[a-z0-9-]{1,64}){0,19})?$/
+
 /** Text fields of the multipart `POST /expense-inferences` request. */
 export class CreateInferenceDto {
   @ApiProperty({
@@ -26,6 +28,16 @@ export class CreateInferenceDto {
   @IsOptional()
   @Matches(PLACE_KEY_REGEX)
   placeKey?: string
+
+  @ApiPropertyOptional({
+    description:
+      'Comma-separated `decisionProviders` ids the user agreed to. The photo only goes to one of these; without a match the result is `unavailable` with reason `consent_required`.',
+    example: 'google-ai-studio',
+    pattern: CONSENTED_PROVIDERS_REGEX.source,
+  })
+  @IsOptional()
+  @Matches(CONSENTED_PROVIDERS_REGEX)
+  consentedProviders?: string
 }
 
 /** Multipart schema for OpenAPI (the image is handled by the file interceptor). */
@@ -56,7 +68,7 @@ export class InferenceResponseDto {
 
   @ApiPropertyOptional({
     description:
-      'Why no selection is available: `timeout`, `deadline`, `provider_rate_limited`, `provider_error`, `invalid_output`, `cancelled`, `provider_disabled`, or `suggestions_disabled`.',
+      'Why no selection is available: `timeout`, `deadline`, `provider_rate_limited`, `provider_error`, `invalid_output`, `cancelled`, `consent_required`, `provider_disabled`, or `suggestions_disabled`.',
   })
   reason?: string
 
