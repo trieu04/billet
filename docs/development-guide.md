@@ -58,6 +58,10 @@ pnpm --filter @billet/web preview
 
 The SwiftUI app in `apps/ios` is built with Xcode and XcodeGen, outside the pnpm workspace and Docker Compose. Its [README](../apps/ios/README.md) covers setup, configuration, the mock API and tests. It uses the same bundle ID as the Expo app, so only one of them can be installed on a device at a time.
 
+## Native Android app
+
+The Jetpack Compose app in `apps/android` is built with Gradle, outside the pnpm workspace and Docker Compose. Its [README](../apps/android/README.md) covers setup, configuration, signing and tests. Debug builds use the application ID `vn.devt.billet.debug` and can sit next to the Expo app; release builds use `vn.devt.billet` and replace it.
+
 ## Expo development build
 
 Photo expense suggestions read receipts with on-device OCR from the local Expo module `apps/expo/modules/billet-ocr` (Apple Vision on iOS, ML Kit Text Recognition v2 on Android). Native modules do not run in Expo Go, so the Expo app uses a development build (`expo-dev-client`) generated with prebuild. `apps/expo/ios` and `apps/expo/android` are generated output and ignored by Git; never commit them.
@@ -75,6 +79,18 @@ Run `pnpm prebuild` again after adding a native dependency, changing a config pl
 - Expo Go still works with `pnpm --dir apps/expo start:go` (the Docker Compose Expo service also starts in Expo Go mode). Expo Go and the web build have no OCR: that branch is skipped and suggestions come only from the server Decision API and rules, if enabled.
 - Suggestions only appear when the server enables them (`EXPENSE_DECISION_PROVIDER` other than `disabled` for the Decision API) and the account settings allow them (Profile → “Gợi ý tự động”). Manual entry always works.
 - Location is used only when the user turns on “Dùng vị trí” and has already granted Billet foreground location permission; Billet never asks for permission just to make a suggestion.
+
+### Test push notifications
+
+Push uses Firebase Cloud Messaging on both platforms: `@react-native-firebase/messaging` gets the FCM token and `expo-notifications` handles permission, foreground display and the "Chụp ngay" reminder action. Push is built in only when Firebase client configuration is present; without it the app builds and runs with push disabled (Expo Go and web always have it disabled).
+
+1. From the Firebase console of the Billet project, download `google-services.json` (Android, package `vn.devt.billet`) and `GoogleService-Info.plist` (iOS, bundle `vn.devt.billet`) into `apps/expo/`. Both are ignored by Git and Docker; EAS builds read them from the file environment variables `GOOGLE_SERVICES_JSON` and `GOOGLE_SERVICE_INFO_PLIST` instead.
+2. For iOS delivery, upload an APNs authentication key (`.p8`) in Firebase → Project settings → Cloud Messaging.
+3. On the server, set `FCM_ENABLED=true` and `FCM_SERVICE_ACCOUNT_FILE` to the Firebase Admin service-account JSON (for Docker, mount `keys/` at `/keys`).
+4. Run `pnpm prebuild`, then build the development client (`pnpm run:android`, or Xcode/`xcodebuild` with your team for a physical iPhone). iOS uses dynamic frameworks because React Native Firebase resolves the Firebase SDK through Swift Package Manager.
+5. Turn on Settings → Nhắc ghi chép → Nhắc mỗi ngày: the app asks for notification permission at that moment and registers the device with `POST /notifications/devices`. Logging out unregisters it.
+
+A physical Android device reaches Metro and a Mac-hosted API through `adb reverse tcp:6703 tcp:6703` and `adb reverse tcp:6701 tcp:6701`. A development client relaunches through its launcher, so a notification tapped while the app is fully closed opens the journal instead of its route; check that case with a release build (`pnpm run:android --variant release`).
 
 ### Test Expo share intake
 

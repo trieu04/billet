@@ -1,8 +1,11 @@
 import { Tabs } from 'expo-router/js-tabs'
-import { type Animated, Dimensions, Easing } from 'react-native'
+import { type Animated, Dimensions, Easing, StyleSheet, View } from 'react-native'
 
+import { useIntroGate } from '@/features/onboarding'
 import { AccountButton } from '@/features/profile/components/account-button'
+import { SearchButton } from '@/features/search'
 import { BottomTabBar } from '@/features/ui/bottom-tab-bar'
+import { MoneyVisibilityButton } from '@/features/ui/money-visibility-button'
 import { TabHeader } from '@/features/ui/tab-header'
 import { tabRoutes } from '@/features/ui/tab-routes'
 import { colors } from '@/features/ui/theme'
@@ -28,6 +31,8 @@ const slideTransition = {
 }
 
 export default function TabsLayout() {
+  // First-run introduction opens over the tabs once per new account (F5).
+  useIntroGate()
   return (
     <Tabs
       screenOptions={{
@@ -41,7 +46,17 @@ export default function TabsLayout() {
         const active = tabRoutes[state.index]?.key ?? 'journal'
         return (
           <>
-            <TabHeader action={<AccountButton />} active={active} />
+            <TabHeader
+              action={
+                <View style={styles.actions}>
+                  {/* Search finds expenses from the journal and the calendar board; the eye
+                      hides amounts on Statistics, where they are the whole screen. */}
+                  {active === 'statistics' ? <MoneyVisibilityButton /> : <SearchButton />}
+                  <AccountButton />
+                </View>
+              }
+              active={active}
+            />
             <BottomTabBar active={active} />
           </>
         )
@@ -53,3 +68,7 @@ export default function TabsLayout() {
     </Tabs>
   )
 }
+
+const styles = StyleSheet.create({
+  actions: { alignItems: 'center', flexDirection: 'row', gap: 10 },
+})

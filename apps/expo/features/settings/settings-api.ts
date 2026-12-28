@@ -13,8 +13,16 @@ export type SettingsPatch = Partial<
     | 'suggestionsEnabled'
     | 'ruleLearningEnabled'
     | 'suggestionLocationEnabled'
+    | 'summaryEnabled'
+    | 'notificationAmountsHidden'
+    | 'budgetAlertsEnabled'
   >
->
+> & {
+  /** The server records the time; false shows the introduction again. */
+  introCompleted?: boolean
+  /** The server records the time; false shows the checklist again. */
+  checklistDismissed?: boolean
+}
 
 export async function updateSettings(token: string, patch: SettingsPatch) {
   const settings = await apiRequest<Settings>('/profile/settings', {

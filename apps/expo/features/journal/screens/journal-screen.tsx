@@ -7,7 +7,6 @@ import {
   useNavigation,
 } from 'expo-router'
 import {
-  ActivityIndicator,
   Animated,
   type LayoutChangeEvent,
   Pressable,
@@ -23,14 +22,19 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { apiRequest } from '@/features/api/client'
-import { formatMoney, startOfLocalDay } from '@/features/api/format'
+import { startOfLocalDay } from '@/features/api/format'
 import type { Category, ExpenseList } from '@/features/api/types'
 import { useApiResource } from '@/features/api/use-api-resource'
 import { useSession } from '@/features/auth/session'
+import { TodayPaceStrip, useBudgetOverview } from '@/features/budget'
+import { StartChecklistCard } from '@/features/onboarding'
 import { ExpenseTicket, mergeSavedCaptures, useCaptureFlow } from '@/features/expense'
+import { spokenAmounts } from '@/features/ui/money-display'
+import { useMoneyVisibility } from '@/features/ui/money-visibility'
 import { headerHeight } from '@/features/ui/header-metrics'
 import { AnimatedPressable, useEntranceAnimation, useReducedMotion } from '@/features/ui/motion'
 import { expenseCardWidth, expensePhotoAspectRatio } from '@/features/ui/media'
+import { Skeleton, SkeletonGroup } from '@/features/ui/skeleton'
 import { colors, fonts } from '@/features/ui/theme'
 import {
   formatJournalDay,
@@ -54,6 +58,7 @@ type JournalTabNavigation = {
 
 export function JournalScreen() {
   const { token } = useSession()
+  const { format } = useMoneyVisibility()
   const [today] = useState(() => new Date())
   const [recentStart] = useState(() => journalWindowStartKey(journalDayKey(today)))
   const { width: windowWidth } = useWindowDimensions()
@@ -96,6 +101,7 @@ export function JournalScreen() {
     [],
   )
   const { data: categories, refresh: refreshCategories } = useApiResource(loadCategories)
+  const { data: overview, refresh: refreshBudget } = useBudgetOverview()
   useEffect(() => {
     if (data) reconcileCaptures(data.list.data)
   }, [data, reconcileCaptures])
@@ -107,7 +113,8 @@ export function JournalScreen() {
       }
       void refresh()
       void refreshCategories()
-    }, [refresh, refreshCategories]),
+      void refreshBudget()
+    }, [refresh, refreshBudget, refreshCategories]),
   )
   // A calendar open lasts until another tab is chosen: then `day` is dropped, so coming back shows
   // the recent timeline instead of the old day and its stretched window. Opening an expense pushes
@@ -209,13 +216,15 @@ export function JournalScreen() {
         contentContainerStyle={[styles.content, { paddingTop: headerHeight(insets.top) }]}
         showsVerticalScrollIndicator={false}
       >
+        <StartChecklistCard budget={overview ? overview.budget : undefined} />
+        <TodayPaceStrip budget={overview?.budget} />
         <Animated.View
           onLayout={(event) => {
             momentsTop.current = event.nativeEvent.layout.y
           }}
           style={[styles.moments, momentsEntrance]}
         >
-          {loading && expenses.length === 0 ? <ActivityIndicator color={colors.link} /> : null}
+          {loading && expenses.length === 0 ? <JournalSkeleton cardWidth={cardWidth} /> : null}
           {error ? (
             <Pressable accessibilityRole="button" onPress={() => void refresh()}>
               <Text style={styles.error}>{error} · Chạm để thử lại</Text>
@@ -247,7 +256,12 @@ export function JournalScreen() {
                       : 'Chưa có khoảnh khắc'}
                   </Text>
                 </View>
-                <Text style={styles.dayTotal}>{formatMoney(group.totalMinor)}</Text>
+                <Text
+                  accessibilityLabel={spokenAmounts(format(group.totalMinor))}
+                  style={styles.dayTotal}
+                >
+                  {format(group.totalMinor)}
+                </Text>
               </View>
               {group.expenses.length === 0 ? (
                 <View style={[styles.emptyShelf, { width: cardWidth }]}>
@@ -273,7 +287,7 @@ export function JournalScreen() {
                     >
                       <View style={expense.id === insertingId ? { opacity: 0 } : undefined}>
                         <ExpenseTicket
-                          amount={formatMoney(expense.amountMinor, expense.currency)}
+                          amount={format(expense.amountMinor, expense.currency)}
                           category={categories?.find((item) => item.id === expense.categoryId)}
                           mediaAssetId={expense.mediaAssetId ?? undefined}
                           mediaToken={token ?? undefined}
@@ -313,6 +327,25 @@ export function JournalScreen() {
     </SafeAreaView>
   )
 }
+/** One day shelf in the journal's shape while the first page loads. */
+function JournalSkeleton({ cardWidth }: { cardWidth: number }) {
+  return (
+    <SkeletonGroup label="Đang tải nhật ký" style={styles.skeleton}>
+      <View style={styles.skeletonHeader}>
+        <View style={styles.skeletonTitles}>
+          <Skeleton height={18} width={110} />
+          <Skeleton height={12} width={80} />
+        </View>
+        <Skeleton height={18} width={90} />
+      </View>
+      <View style={styles.skeletonRow}>
+        <Skeleton height={cardWidth * 1.25} radius={22} width={cardWidth} />
+        <Skeleton height={cardWidth * 1.25} radius={22} width={cardWidth} />
+      </View>
+    </SkeletonGroup>
+  )
+}
+
 const styles = StyleSheet.create({
   saved: {
     color: colors.link,
@@ -340,6 +373,10 @@ const styles = StyleSheet.create({
   },
   captureText: { color: '#2A1206', fontFamily: fonts.semibold, fontSize: 16 },
   content: { paddingBottom: 190, paddingHorizontal: 16 },
+  skeleton: { gap: 14 },
+  skeletonHeader: { alignItems: 'flex-end', flexDirection: 'row', justifyContent: 'space-between' },
+  skeletonRow: { flexDirection: 'row', gap: 12, overflow: 'hidden' },
+  skeletonTitles: { gap: 6 },
   dayCount: { color: colors.textSecondary, fontFamily: fonts.regular, fontSize: 12 },
   dayHeader: {
     alignItems: 'flex-end',

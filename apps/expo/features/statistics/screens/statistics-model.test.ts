@@ -14,6 +14,9 @@ import {
   periodTitle,
   reportQuery,
   reportWindow,
+  linkedPeriod,
+  offsetForDate,
+  weekDailyLimit,
 } from './statistics-model'
 
 // Friday 27 November 2026, mid-afternoon.
@@ -328,5 +331,98 @@ describe('formatting helpers', () => {
     expect(budgetStatus('500000', '1000000', 0.4).tone).toBe('ahead')
     expect(budgetStatus('400000', '1000000', 0.4).tone).toBe('on')
     expect(budgetStatus('1200000', '1000000', null)).toEqual({ ratio: 1.2, tone: 'over' })
+  })
+})
+
+describe('linkedPeriod', () => {
+  it('reads the period and a valid day', () => {
+    expect(linkedPeriod({ period: 'week', date: '2026-12-14' })).toEqual({
+      period: 'week',
+      date: '2026-12-14',
+    })
+    expect(linkedPeriod({ period: 'month' })).toEqual({ period: 'month', date: null })
+    expect(linkedPeriod({ period: 'month', date: '2026-02-31' })).toEqual({
+      period: 'month',
+      date: null,
+    })
+    expect(linkedPeriod({ period: 'year', date: '2026-12-14' })).toBeNull()
+    expect(linkedPeriod({})).toBeNull()
+  })
+})
+
+describe('offsetForDate', () => {
+  // Monday 21/12/2026, 09:00 local: the morning a weekly summary arrives.
+  const monday = new Date(2026, 11, 21, 9, 0)
+
+  it('opens the week a summary covers', () => {
+    expect(offsetForDate('week', '2026-12-14', monday)).toBe(-1)
+    expect(reportWindow('week', -1, monday).start).toEqual(new Date(2026, 11, 14))
+    expect(offsetForDate('week', '2026-12-20', monday)).toBe(-1)
+    expect(offsetForDate('week', '2026-12-21', monday)).toBe(0)
+    // Tapped a week later, it still opens the same week.
+    expect(offsetForDate('week', '2026-12-14', new Date(2026, 11, 29))).toBe(-2)
+  })
+
+  it('follows the budget cycle start day', () => {
+    const cycleStart = new Date(2026, 11, 25, 9, 0)
+    const offset = offsetForDate('month', '2026-11-25', cycleStart, 25)
+    expect(offset).toBe(-1)
+    const window = reportWindow('month', offset, cycleStart, 25)
+    expect(window.start).toEqual(new Date(2026, 10, 25))
+    expect(window.end).toEqual(new Date(2026, 11, 25))
+    expect(offsetForDate('month', '2026-12-01', new Date(2027, 0, 1), 1)).toBe(-1)
+  })
+
+  it('never points to the future', () => {
+    expect(offsetForDate('week', '2027-01-04', monday)).toBe(0)
+    expect(offsetForDate('year', '2025-06-01', monday)).toBe(-1)
+  })
+})
+
+describe('weekDailyLimit', () => {
+  const budget = {
+    cycle: {
+      key: '2026-12',
+      startDay: 1,
+      timezone: 'Asia/Ho_Chi_Minh',
+      startDate: '2026-12-01',
+      endDate: '2026-12-31',
+      from: '',
+      to: '',
+    },
+    today: {
+      date: '2026-12-22',
+      daysLeft: 10,
+      spentMinor: '0',
+      spentBeforeTodayMinor: '0',
+      allowanceMinor: '120000',
+      overMinor: '0',
+      state: 'within' as const,
+    },
+  }
+  const week = (start: Date) => ({
+    period: 'week' as const,
+    start,
+    end: new Date(start.getFullYear(), start.getMonth(), start.getDate() + 7),
+  })
+
+  it('draws the allowance on weeks that overlap the cycle in progress', () => {
+    expect(weekDailyLimit(week(new Date(2026, 11, 21)), budget)).toBe(120000)
+    // 30/11 – 6/12 overlaps the cycle by six days.
+    expect(weekDailyLimit(week(new Date(2026, 10, 30)), budget)).toBe(120000)
+    expect(weekDailyLimit(week(new Date(2026, 10, 23)), budget)).toBeNull()
+  })
+
+  it('draws nothing without a limit or outside the week view', () => {
+    expect(weekDailyLimit(week(new Date(2026, 11, 21)), null)).toBeNull()
+    expect(
+      weekDailyLimit(week(new Date(2026, 11, 21)), {
+        ...budget,
+        today: { ...budget.today, allowanceMinor: '0' },
+      }),
+    ).toBeNull()
+    expect(
+      weekDailyLimit({ ...week(new Date(2026, 11, 21)), period: 'month' as never }, budget),
+    ).toBeNull()
   })
 })

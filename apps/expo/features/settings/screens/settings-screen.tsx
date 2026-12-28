@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
   Alert,
   Appearance,
+  Linking,
   Platform,
   ScrollView,
   StyleSheet,
@@ -20,24 +21,20 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context'
 
 import { API_BASE_URL, apiRequest } from '@/features/api/client'
-import { localMonth } from '@/features/api/format'
-import type {
-  Budget,
-  Category,
-  ExportJob,
-  Profile,
-  Settings,
-  SettingsOptions,
-} from '@/features/api/types'
+import type { Category, ExportJob, Profile, Settings, SettingsOptions } from '@/features/api/types'
 import { useApiResource } from '@/features/api/use-api-resource'
 import { useSession } from '@/features/auth/session'
 import { CategoryFormModal } from '@/features/category/components/category-form-modal'
 import { categoryIcon } from '@/features/category/category-options'
+import { usePushNotifications } from '@/features/notifications'
+import { useMoneyVisibility } from '@/features/ui/money-visibility'
 import { AnimatedPressable } from '@/features/ui/motion'
+import { PermissionPrimer } from '@/features/ui/permission-primer'
+import type { PrimerStatus } from '@/features/ui/permission-primer-content'
 import { colors, fonts } from '@/features/ui/theme'
 
+import { BudgetSettingsSection } from '../components/budget-settings-section'
 import { deviceTimezone, updateSettings } from '../settings-api'
-import { majorToMinor, minorToMajor } from '../settings-model'
 
 type Section =
   | 'appearance'
@@ -52,12 +49,12 @@ type Section =
 
 const titles: Record<Section, string> = {
   appearance: 'Giao diện',
-  budget: 'Ngân sách tháng',
+  budget: 'Ngân sách',
   categories: 'Quản lý danh mục',
   currency: 'Tiền tệ mặc định',
   export: 'Xuất dữ liệu',
   profile: 'Thông tin hồ sơ',
-  reminder: 'Nhắc ghi chép',
+  reminder: 'Nhắc và tóm tắt',
   timezone: 'Múi giờ',
   about: 'Về Billet',
 }
@@ -127,18 +124,28 @@ export function SettingsScreen() {
             />
           ) : null}
           {section === 'appearance' ? (
-            <AppearanceSettings
-              disabled={saving}
-              onSave={save}
-              settings={resource.data?.profile.settings}
-            />
+            <>
+              <AppearanceSettings
+                disabled={saving}
+                onSave={save}
+                settings={resource.data?.profile.settings}
+              />
+              <AmountVisibilitySettings />
+            </>
           ) : null}
           {section === 'reminder' ? (
-            <ReminderSettings
-              disabled={saving}
-              onSave={save}
-              settings={resource.data?.profile.settings}
-            />
+            <>
+              <ReminderSettings
+                disabled={saving}
+                onSave={save}
+                settings={resource.data?.profile.settings}
+              />
+              <SummarySettings
+                disabled={saving}
+                onSave={save}
+                settings={resource.data?.profile.settings}
+              />
+            </>
           ) : null}
           {section === 'timezone' ? (
             <TimezoneSettings
@@ -147,12 +154,7 @@ export function SettingsScreen() {
               settings={resource.data?.profile.settings}
             />
           ) : null}
-          {section === 'budget' ? (
-            <BudgetSettings
-              currency={resource.data?.profile.settings.defaultCurrency ?? 'VND'}
-              token={token}
-            />
-          ) : null}
+          {section === 'budget' ? <BudgetSettingsSection token={token} /> : null}
           {section === 'categories' ? <CategorySettings token={token} /> : null}
           {section === 'export' ? (
             <ExportSettings
@@ -230,6 +232,120 @@ function AppearanceSettings({
   )
 }
 
+/** Hides amounts on this device only (F7); not synced to the account. */
+function AmountVisibilitySettings() {
+  const money = useMoneyVisibility()
+  return (
+    <SettingsGroup>
+      <View style={styles.switchRow}>
+        <View style={styles.flex}>
+          <Text style={styles.rowTitle}>Ẩn số tiền</Text>
+          <Text style={styles.rowHint}>
+            Số tiền hiện thành •••, tiện khi đưa máy cho người khác xem. Chỉ áp dụng trên máy này;
+            màn nhập vẫn hiện số bạn đang gõ.
+          </Text>
+        </View>
+        <Switch
+          accessibilityLabel="Ẩn số tiền"
+          onValueChange={money.setHidden}
+          value={money.hidden}
+        />
+      </View>
+    </SettingsGroup>
+  )
+}
+
+function SummarySettings({
+  disabled,
+  onSave,
+  settings,
+}: {
+  disabled: boolean
+  onSave(patch: { summaryEnabled?: boolean; notificationAmountsHidden?: boolean }): Promise<void>
+  settings?: Settings
+}) {
+  const push = usePushNotifications()
+  const [primer, setPrimer] = useState<PrimerStatus | null>(null)
+  const [asking, setAsking] = useState(false)
+
+  const enableSummary = async () => {
+    setAsking(true)
+    try {
+      const permission = await push.requestPermissionInContext()
+      if (permission === 'denied') {
+        setPrimer('denied')
+        return
+      }
+      setPrimer(null)
+      await onSave({ summaryEnabled: true })
+    } finally {
+      setAsking(false)
+    }
+  }
+
+  const toggleSummary = (next: boolean) => {
+    if (!next) {
+      setPrimer(null)
+      void onSave({ summaryEnabled: false })
+      return
+    }
+    // Summaries arrive as push notifications: explain why before the system prompt.
+    if (push.permission === 'granted' || push.permission === 'unavailable') {
+      void onSave({ summaryEnabled: true })
+      return
+    }
+    setPrimer(push.permission === 'denied' ? 'denied' : 'undetermined')
+  }
+
+  return (
+    <>
+      <SettingsGroup>
+        <View style={[styles.switchRow, styles.switchDivider]}>
+          <View style={styles.flex}>
+            <Text style={styles.rowTitle}>Tóm tắt tuần và tháng</Text>
+            <Text style={styles.rowHint}>
+              9:00 thứ Hai cho tuần trước, 9:00 ngày đầu kỳ ngân sách cho kỳ vừa đóng. Tuần hay kỳ
+              không có khoản chi thì không gửi.
+            </Text>
+          </View>
+          <Switch
+            accessibilityLabel="Tóm tắt tuần và tháng"
+            disabled={disabled || asking}
+            onValueChange={toggleSummary}
+            value={settings?.summaryEnabled ?? false}
+          />
+        </View>
+        <View style={styles.switchRow}>
+          <View style={styles.flex}>
+            <Text style={styles.rowTitle}>Ẩn số tiền trong thông báo</Text>
+            <Text style={styles.rowHint}>
+              Tóm tắt và cảnh báo ngân sách chỉ ghi phần trăm và số khoảnh khắc.
+            </Text>
+          </View>
+          <Switch
+            accessibilityLabel="Ẩn số tiền trong thông báo"
+            disabled={disabled}
+            onValueChange={(value) => void onSave({ notificationAmountsHidden: value })}
+            value={settings?.notificationAmountsHidden ?? false}
+          />
+        </View>
+      </SettingsGroup>
+      {primer ? (
+        <PermissionPrimer
+          busy={asking}
+          onAllow={() => {
+            if (primer === 'denied') void Linking.openSettings()
+            else void enableSummary()
+          }}
+          onLater={() => setPrimer(null)}
+          permission="notifications"
+          status={primer}
+        />
+      ) : null}
+    </>
+  )
+}
+
 function ReminderSettings({
   disabled,
   onSave,
@@ -241,6 +357,35 @@ function ReminderSettings({
 }) {
   const [enabled, setEnabled] = useState(settings?.reminderEnabled ?? false)
   const [time, setTime] = useState(settings?.reminderTime ?? '20:00')
+  const push = usePushNotifications()
+  const [primer, setPrimer] = useState<PrimerStatus | null>(null)
+  const [asking, setAsking] = useState(false)
+  const toggle = (next: boolean) => {
+    if (!next || push.permission === 'granted' || push.permission === 'unavailable') {
+      setPrimer(null)
+      setEnabled(next)
+      return
+    }
+    // Reminders arrive as push notifications: explain why before the system prompt.
+    setPrimer(push.permission === 'denied' ? 'denied' : 'undetermined')
+  }
+  const allow = async () => {
+    if (primer === 'denied') {
+      void Linking.openSettings()
+      return
+    }
+    setAsking(true)
+    try {
+      const permission = await push.requestPermissionInContext()
+      if (permission === 'denied') setPrimer('denied')
+      else {
+        setPrimer(null)
+        setEnabled(true)
+      }
+    } finally {
+      setAsking(false)
+    }
+  }
   useEffect(() => {
     if (settings) {
       setEnabled(settings.reminderEnabled)
@@ -259,11 +404,36 @@ function ReminderSettings({
           <Switch
             accessibilityLabel="Nhắc mỗi ngày"
             disabled={disabled}
-            onValueChange={setEnabled}
+            onValueChange={toggle}
             value={enabled}
           />
         </View>
+        {push.permission === 'denied' && !primer ? (
+          <AnimatedPressable
+            accessibilityHint="Mở cài đặt hệ thống để cho phép Billet gửi thông báo"
+            accessibilityRole="button"
+            onPress={() => void Linking.openSettings()}
+            style={styles.switchRow}
+          >
+            <View style={styles.flex}>
+              <Text style={styles.rowTitle}>Thông báo đang tắt</Text>
+              <Text style={styles.rowHint}>
+                Bật thông báo cho Billet để nhận lời nhắc. Bạn vẫn ghi khoản chi như thường.
+              </Text>
+            </View>
+            <Text style={styles.linkText}>Mở Cài đặt</Text>
+          </AnimatedPressable>
+        ) : null}
       </SettingsGroup>
+      {primer ? (
+        <PermissionPrimer
+          busy={asking}
+          onAllow={() => void allow()}
+          onLater={() => setPrimer(null)}
+          permission="notifications"
+          status={primer}
+        />
+      ) : null}
       {enabled ? (
         <View style={styles.fieldGroup}>
           <Text style={styles.fieldLabel}>Giờ nhắc (HH:mm)</Text>
@@ -332,63 +502,6 @@ function TimezoneSettings({
         disabled={disabled || settings?.timezone === current}
         label="Dùng múi giờ thiết bị"
         onPress={() => void onSave({ timezone: current })}
-      />
-    </>
-  )
-}
-
-function BudgetSettings({ currency, token }: { currency: string; token: string | null }) {
-  const load = useCallback(
-    (accessToken: string) =>
-      apiRequest<Budget>(`/budgets?month=${localMonth()}&currency=${currency}`, {
-        token: accessToken,
-      }),
-    [currency],
-  )
-  const resource = useApiResource(load)
-  const [amount, setAmount] = useState('')
-  const [saving, setSaving] = useState(false)
-  useEffect(() => {
-    if (resource.data?.limitMinor) setAmount(minorToMajor(resource.data.limitMinor, currency))
-  }, [currency, resource.data?.limitMinor])
-  const save = async () => {
-    if (!token) return
-    const limitMinor = majorToMinor(amount, currency)
-    if (!limitMinor) return
-    setSaving(true)
-    try {
-      resource.setData(
-        await apiRequest('/budgets', {
-          body: { month: localMonth(), currency, limitMinor },
-          method: 'PUT',
-          token,
-        }),
-      )
-    } finally {
-      setSaving(false)
-    }
-  }
-  return (
-    <>
-      <View style={styles.fieldGroup}>
-        <Text style={styles.fieldLabel}>Hạn mức ({currency})</Text>
-        <TextInput
-          accessibilityLabel={`Hạn mức ${currency}`}
-          keyboardType="decimal-pad"
-          onChangeText={setAmount}
-          placeholder="0"
-          style={styles.input}
-          textContentType="none"
-          value={amount}
-        />
-        <Text style={styles.rowHint}>
-          Ngân sách chỉ áp dụng cho tháng {localMonth()} và không chặn ghi khoản chi mới.
-        </Text>
-      </View>
-      <PrimaryButton
-        disabled={saving || !majorToMinor(amount, currency)}
-        label={resource.data?.isSet ? 'Cập nhật ngân sách' : 'Đặt ngân sách'}
-        onPress={() => void save()}
       />
     </>
   )
@@ -674,6 +787,11 @@ function AboutSettings() {
       <Text selectable style={styles.version}>
         Phiên bản {Constants.expoConfig?.version ?? '0.1.0'}
       </Text>
+      {__DEV__ && Platform.OS !== 'web' ? (
+        <AnimatedPressable accessibilityRole="button" onPress={() => router.push('/map-spike')}>
+          <Text style={styles.linkText}>Spike bản đồ (dev)</Text>
+        </AnimatedPressable>
+      ) : null}
     </View>
   )
 }
@@ -902,7 +1020,9 @@ const styles = StyleSheet.create({
   },
   rowTitle: { color: colors.text, fontFamily: fonts.medium, fontSize: 16 },
   rowValue: { color: colors.textSecondary, fontFamily: fonts.regular, fontSize: 14 },
+  linkText: { color: colors.link, fontFamily: fonts.semibold, fontSize: 14 },
   safe: { backgroundColor: colors.canvas, flex: 1 },
+  switchDivider: { borderBottomColor: colors.line, borderBottomWidth: StyleSheet.hairlineWidth },
   switchRow: { alignItems: 'center', flexDirection: 'row', gap: 12, minHeight: 78, padding: 16 },
   title: { color: colors.text, fontFamily: fonts.bold, fontSize: 18 },
   version: { color: colors.textSecondary, fontFamily: fonts.medium, fontSize: 14, marginTop: 24 },

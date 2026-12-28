@@ -11,7 +11,8 @@ import {
 } from 'react-native'
 import Svg, { Line } from 'react-native-svg'
 
-import { formatMoney } from '@/features/api/format'
+import { HIDDEN_AMOUNT, spokenAmounts } from '@/features/ui/money-display'
+import { useMoneyVisibility } from '@/features/ui/money-visibility'
 import { cardShadow } from '@/features/ui/card'
 import { useReducedMotion } from '@/features/ui/motion'
 import { colors, fonts } from '@/features/ui/theme'
@@ -27,6 +28,11 @@ type SpendingChartProps = {
   animationKey: string
   buckets: ChartBucket[]
   currency: string
+  /**
+   * Today's allowance of the cycle in progress (F2), drawn as a "Mức/ngày" guide; days above it
+   * get a border and their amount. Null hides it.
+   */
+  dailyLimitMinor?: number | null
   onSelect: (key: string) => void
   selectedKey: string | null
 }
@@ -37,13 +43,22 @@ export function SpendingChart({
   averageMinor,
   buckets,
   currency,
+  dailyLimitMinor = null,
   onSelect,
   selectedKey,
 }: SpendingChartProps) {
   const [width, setWidth] = useState(0)
+  const { format, hidden } = useMoneyVisibility()
   const reducedMotion = useReducedMotion()
   const [progress] = useState(() => new Animated.Value(0))
-  const maximum = Math.max(1, ...buckets.map((bucket) => bucket.amount))
+  const dailyLimit = dailyLimitMinor && dailyLimitMinor > 0 ? dailyLimitMinor : null
+  const isOver = (bucket: ChartBucket) =>
+    dailyLimit !== null && !bucket.isFuture && bucket.amount > dailyLimit
+  const anyOver = buckets.some(isOver)
+  // Leave headroom for the amount labels over the bars above the daily limit.
+  const maximum =
+    Math.max(1, dailyLimit ?? 0, ...buckets.map((bucket) => bucket.amount)) * (anyOver ? 1.2 : 1)
+  const limitY = dailyLimit ? plotHeight - (dailyLimit / maximum) * plotHeight : 0
   const selectable = buckets.filter((bucket) => !bucket.isFuture)
   const selected = buckets.find((bucket) => bucket.key === selectedKey) ?? null
   const dense = buckets.length > 12
@@ -85,7 +100,7 @@ export function SpendingChart({
   }
 
   const readout = selected
-    ? `${selected.label}: ${formatMoney(String(selected.amount), currency)}, ${selected.count} khoản`
+    ? `${selected.label}: ${format(String(selected.amount), currency)}, ${selected.count} khoản${isOver(selected) ? ', vượt mức mỗi ngày' : ''}`
     : 'Chưa chọn cột'
 
   return (
@@ -96,7 +111,7 @@ export function SpendingChart({
         </Text>
         <View style={styles.readoutRow}>
           <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={styles.readoutAmount}>
-            {formatMoney(String(selected?.amount ?? 0), currency)}
+            {format(String(selected?.amount ?? 0), currency)}
           </Text>
           <Text maxFontSizeMultiplier={1.3} style={styles.readoutCount}>
             {selected?.count ? `${selected.count} khoản` : 'Không có khoản chi'}
@@ -108,7 +123,7 @@ export function SpendingChart({
         accessibilityHint="Vuốt lên hoặc xuống để xem từng cột"
         accessibilityLabel="Biểu đồ chi tiêu"
         accessibilityRole="adjustable"
-        accessibilityValue={{ text: readout }}
+        accessibilityValue={{ text: spokenAmounts(readout) }}
         accessible
         onAccessibilityAction={(event: AccessibilityActionEvent) =>
           step(event.nativeEvent.actionName === 'increment' ? 1 : -1)
@@ -130,6 +145,11 @@ export function SpendingChart({
                 bucket.amount > 0 ? Math.max(6, (bucket.amount / maximum) * plotHeight) : 4
               return (
                 <View key={bucket.key} style={styles.column}>
+                  {isOver(bucket) ? (
+                    <Text maxFontSizeMultiplier={1.1} numberOfLines={1} style={styles.overLabel}>
+                      {hidden ? HIDDEN_AMOUNT : compactMoney(bucket.amount, currency)}
+                    </Text>
+                  ) : null}
                   <Animated.View
                     style={[
                       styles.bar,
@@ -149,12 +169,34 @@ export function SpendingChart({
                       bucket.isCurrent && styles.barToday,
                       isSelected && styles.barSelected,
                       bucket.isFuture && styles.barFuture,
+                      isOver(bucket) && styles.barOver,
                     ]}
                   />
                 </View>
               )
             })}
           </View>
+          {dailyLimit && width ? (
+            <View style={[styles.averageGuide, { top: limitY }]}>
+              <Svg height={2} width={width}>
+                <Line
+                  stroke={colors.linkStrong}
+                  strokeDasharray={[6, 4]}
+                  strokeOpacity={0.7}
+                  strokeWidth={1.5}
+                  x1={0}
+                  x2={width}
+                  y1={1}
+                  y2={1}
+                />
+              </Svg>
+              <View style={[styles.limitTag, limitY < 18 && styles.averageTagBelow]}>
+                <Text style={styles.limitText}>
+                  Mức/ngày {hidden ? HIDDEN_AMOUNT : compactMoney(dailyLimit, currency)}
+                </Text>
+              </View>
+            </View>
+          ) : null}
           {average && width ? (
             <View style={[styles.averageGuide, { top: averageY }]}>
               <Svg height={2} width={width}>
@@ -170,7 +212,9 @@ export function SpendingChart({
                 />
               </Svg>
               <View style={[styles.averageTag, averageY < 18 && styles.averageTagBelow]}>
-                <Text style={styles.averageText}>TB {compactMoney(average, currency)}</Text>
+                <Text style={styles.averageText}>
+                  TB {hidden ? HIDDEN_AMOUNT : compactMoney(average, currency)}
+                </Text>
               </View>
             </View>
           ) : null}
@@ -224,6 +268,7 @@ const styles = StyleSheet.create({
   axisTextSelected: { color: colors.text, fontFamily: fonts.semibold },
   bar: { backgroundColor: '#EADFCF', width: '100%' },
   barEmpty: { backgroundColor: colors.line },
+  barOver: { borderColor: colors.linkStrong, borderWidth: 2 },
   barFuture: { backgroundColor: colors.chip },
   barSelected: { backgroundColor: colors.peach },
   barToday: { backgroundColor: '#EBC9B6' },
@@ -244,6 +289,22 @@ const styles = StyleSheet.create({
     paddingTop: 16,
   },
   column: { flex: 1, height: plotHeight, justifyContent: 'flex-end', overflow: 'hidden' },
+  limitTag: {
+    backgroundColor: colors.card,
+    borderRadius: 6,
+    left: 0,
+    paddingHorizontal: 5,
+    position: 'absolute',
+    top: -16,
+  },
+  limitText: { color: colors.linkStrong, fontFamily: fonts.semibold, fontSize: 10 },
+  overLabel: {
+    color: colors.linkStrong,
+    fontFamily: fonts.semibold,
+    fontSize: 10,
+    marginBottom: 2,
+    textAlign: 'center',
+  },
   plot: { height: plotHeight },
   plotArea: { marginTop: 14 },
   readout: { gap: 2 },

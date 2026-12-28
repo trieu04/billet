@@ -1,0 +1,3632 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Billet nhiều ảnh và sticker mockup</title>
+    <style>
+      /* Layout: brief, sticker styles side by side, sticker states, the screens as phone frames,
+         then a placement playground for the P2 drag behaviour. Self-contained: no network fonts or
+         images; every "photo" is drawn with CSS. Phones use the app's light palette
+         (apps/expo/features/ui/theme.ts); the page chrome follows the viewer's theme. */
+      :root {
+        --page: #e9e1d4;
+        --panel: #f5f0e8;
+        --ink: #2a2522;
+        --ink-2: #6f665d;
+        --rule: #d6ccbd;
+        --accent: #8a4a2e;
+        --bezel: #2a2522;
+        --font-text: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        --font-amount: ui-rounded, 'SF Pro Rounded', 'Nunito', system-ui, sans-serif;
+        --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --page: #1a1714;
+          --panel: #26211d;
+          --ink: #f3ede4;
+          --ink-2: #b3a899;
+          --rule: #3d362f;
+          --accent: #f4b89c;
+          --bezel: #0c0a09;
+          color-scheme: dark;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      body {
+        margin: 0;
+        background: var(--page);
+        color: var(--ink);
+        font-family: var(--font-text);
+        font-size: 15px;
+        line-height: 1.55;
+      }
+      .wrap {
+        max-width: 1320px;
+        margin: 0 auto;
+        padding-block: 40px 72px;
+        padding-left: max(16px, env(safe-area-inset-left, 0px));
+        padding-right: max(16px, env(safe-area-inset-right, 0px));
+        display: flex;
+        flex-direction: column;
+        gap: 44px;
+      }
+      header.brief {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        max-width: 72ch;
+      }
+      .eyebrow {
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--accent);
+      }
+      h1 {
+        font-family: var(--font-amount);
+        font-weight: 800;
+        font-size: clamp(28px, 5vw, 40px);
+        line-height: 1.1;
+        margin: 0;
+        text-wrap: balance;
+      }
+      h2 {
+        font-size: 18px;
+        font-weight: 700;
+        margin: 0;
+        text-wrap: balance;
+      }
+      h3 {
+        font-size: 15px;
+        margin: 0;
+      }
+      p {
+        margin: 0;
+      }
+      .brief p,
+      .section-head p {
+        color: var(--ink-2);
+      }
+      code {
+        font-family: var(--font-mono);
+        font-size: 0.88em;
+      }
+      .section-head {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        max-width: 80ch;
+      }
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 18px;
+        align-items: center;
+        padding: 14px 16px;
+        background: var(--panel);
+        border-radius: 16px;
+        position: sticky;
+        top: 8px;
+        z-index: 20;
+        box-shadow: 0 6px 18px rgba(40, 25, 10, 0.12);
+      }
+      .toolbar strong {
+        font-size: 13px;
+      }
+      .toolbar label {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 13px;
+        color: var(--ink-2);
+        min-height: 32px;
+        cursor: pointer;
+      }
+      .toolbar input {
+        width: 18px;
+        height: 18px;
+        accent-color: #8a4a2e;
+      }
+
+      /* ---------- Gallery of styles and states ---------- */
+      .styles {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+        gap: 28px 20px;
+      }
+      .style-card {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .style-card .ph {
+        width: 100%;
+        max-width: 230px;
+      }
+      .style-card p {
+        font-size: 13px;
+        color: var(--ink-2);
+      }
+      .style-card .def {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--accent);
+      }
+      .states {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+        gap: 22px 16px;
+      }
+      .states .ph {
+        width: 100%;
+        max-width: 170px;
+      }
+      .states figcaption {
+        font-size: 12.5px;
+        color: var(--ink-2);
+        margin-top: 8px;
+      }
+
+      /* ---------- Phones ---------- */
+      .screens {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+        gap: 48px 32px;
+      }
+      figure {
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 16px;
+        min-width: 0;
+      }
+      .states figure,
+      .style-card figure {
+        align-items: flex-start;
+      }
+      .screens figcaption {
+        width: 100%;
+        max-width: 320px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      figcaption .who {
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--accent);
+      }
+      .screens figcaption p {
+        font-size: 13.5px;
+        color: var(--ink-2);
+      }
+      .linkbtn {
+        align-self: flex-start;
+        background: none;
+        border: 0;
+        padding: 4px 0;
+        color: var(--accent);
+        font: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        text-decoration: underline;
+      }
+
+      .phone {
+        --canvas: #f5f0e8;
+        --card: #fffdf9;
+        --camera: #1f1b18;
+        --text: #2a2522;
+        --text-2: #6f665d;
+        --peach: #f4b89c;
+        --peach-soft: #f8d9c8;
+        --sage: #cfe0c8;
+        --lavender: #dad3ee;
+        --butter: #f3e6b8;
+        --chip: #f3eee6;
+        --line: #e6dfd4;
+        --link: #8a4a2e;
+        --cta-text: #2a1206;
+        --danger: #b3433c;
+        width: 290px;
+        max-width: 100%;
+        height: 610px;
+        flex: none;
+        background: var(--canvas);
+        color: var(--text);
+        border-radius: 38px;
+        border: 7px solid var(--bezel);
+        overflow: hidden;
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        font-size: 13px;
+        line-height: 1.35;
+        box-shadow: 0 18px 40px rgba(40, 25, 10, 0.18);
+      }
+      .phone.dark {
+        background: var(--camera);
+        color: #fff;
+      }
+      .amt {
+        font-family: var(--font-amount);
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+      }
+      .glass {
+        position: absolute;
+        inset: 0 0 auto 0;
+        z-index: 10;
+        padding: 28px 14px 8px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 14px;
+        background: rgba(245, 240, 232, 0.6);
+        -webkit-backdrop-filter: blur(18px) saturate(1.4);
+        backdrop-filter: blur(18px) saturate(1.4);
+      }
+      .glass .link {
+        color: var(--link);
+      }
+      .glass .title {
+        font-weight: 600;
+      }
+      .glass .save {
+        background: var(--peach);
+        color: var(--cta-text);
+        border-radius: 16px;
+        padding: 5px 13px;
+        font-weight: 600;
+        font-size: 13px;
+      }
+      .glass .x {
+        width: 32px;
+        height: 32px;
+        border-radius: 16px;
+        background: var(--chip);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--text);
+      }
+      .scroll {
+        flex: 1;
+        min-height: 0;
+        overflow: hidden;
+        padding: 70px 12px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+      }
+      .offline {
+        position: absolute;
+        top: 66px;
+        left: 12px;
+        right: 12px;
+        z-index: 9;
+        background: #3a332e;
+        color: #fff;
+        border-radius: 12px;
+        padding: 6px 10px;
+        font-size: 11.5px;
+        display: flex;
+        gap: 6px;
+        align-items: center;
+      }
+
+      /* Main photo frame: 3:4, the coordinate space for stickers. */
+      .ph {
+        position: relative;
+        aspect-ratio: 3 / 4;
+        border-radius: 20px;
+        overflow: hidden;
+        flex: none;
+        background: var(--camera, #1f1b18);
+        isolation: isolate;
+      }
+      .phone .ph {
+        width: 100%;
+      }
+      .ph.sm {
+        border-radius: 16px;
+      }
+      .ph > .img.main {
+        position: absolute;
+        inset: 0;
+      }
+      .img.main.paper {
+        background:
+          radial-gradient(rgba(42, 37, 34, 0.08) 1px, transparent 1.2px) 0 0 / 10px 10px,
+          linear-gradient(135deg, #cfe0c8, #f3e6b8);
+      }
+      .ov {
+        position: absolute;
+        inset: auto 0 0 0;
+        padding: 44px 10px 10px;
+        background: linear-gradient(transparent, rgba(31, 27, 24, 0.94));
+        color: #fff;
+        z-index: 5;
+        pointer-events: none;
+      }
+      .ovc {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+      }
+      .fld {
+        background: rgba(255, 255, 255, 0.16);
+        border-radius: 12px;
+        padding: 5px 10px;
+        min-height: 26px;
+        display: flex;
+        align-items: center;
+      }
+      .ovt {
+        font-weight: 600;
+        font-size: 13px;
+      }
+      .ovt.empty {
+        color: rgba(255, 255, 255, 0.7);
+        font-weight: 500;
+      }
+      .ovrow {
+        display: flex;
+        gap: 6px;
+        justify-content: space-between;
+      }
+      .ova {
+        font-size: 18px;
+      }
+      .ova.empty {
+        color: rgba(255, 255, 255, 0.7);
+      }
+      .ovcat {
+        gap: 5px;
+        font-size: 11px;
+        font-weight: 500;
+        padding-left: 4px;
+      }
+      .ovcat i {
+        width: 18px;
+        height: 18px;
+        border-radius: 9px;
+        display: inline-block;
+      }
+      .ph.sm .ov {
+        padding: 30px 7px 7px;
+      }
+      .ph.sm .ovc {
+        gap: 3px;
+      }
+      .ph.sm .fld {
+        min-height: 20px;
+        padding: 3px 7px;
+        border-radius: 9px;
+      }
+      .ph.sm .ovt {
+        font-size: 10.5px;
+      }
+      .ph.sm .ova {
+        font-size: 13px;
+      }
+      .ph.sm .ovcat {
+        display: none;
+      }
+
+      /* Safe zone overlay */
+      .safe,
+      .nogo {
+        position: absolute;
+        left: 4%;
+        right: 4%;
+        z-index: 6;
+        pointer-events: none;
+        display: none;
+      }
+      .safe {
+        border: 1.5px dashed #e3705a;
+        background: rgba(227, 112, 90, 0.1);
+        border-radius: 8px;
+      }
+      .nogo {
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: repeating-linear-gradient(
+          -45deg,
+          rgba(179, 67, 60, 0.28) 0 6px,
+          transparent 6px 12px
+        );
+      }
+      .show-safe .safe,
+      .show-safe .nogo,
+      .always-safe .safe,
+      .always-safe .nogo {
+        display: block;
+      }
+
+      /* ---------- Stickers ---------- */
+      .stk {
+        position: absolute;
+        left: calc(var(--x) * 100%);
+        top: calc(var(--y) * 100%);
+        width: calc(var(--w, 0.26) * 100%);
+        transform: translate(-50%, -50%) rotate(var(--r, 0deg));
+        padding: 0;
+        margin: 0;
+        border: 0;
+        background: none;
+        cursor: pointer;
+        filter: drop-shadow(0 3px 5px rgba(40, 25, 10, 0.3));
+        z-index: 3;
+        container-type: inline-size;
+        color: #2a2522;
+        font: inherit;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .stk::after {
+        /* Touch target: at least 44 x 44 even for small stickers. */
+        content: '';
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: max(100%, 44px);
+        height: max(100%, 44px);
+        transform: translate(-50%, -50%);
+      }
+      .no-tilt .stk {
+        --r: 0deg !important;
+      }
+      .stk:focus-visible {
+        outline: 3px solid #8a4a2e;
+        outline-offset: 3px;
+      }
+      .stk.sel {
+        filter: drop-shadow(0 0 1.5px #8a4a2e) drop-shadow(0 0 1.5px #8a4a2e)
+          drop-shadow(0 0 1.5px #8a4a2e) drop-shadow(0 3px 5px rgba(40, 25, 10, 0.3));
+      }
+      .stk .frame {
+        position: relative;
+        display: block;
+        background: #fffdf9;
+      }
+      .stk .img {
+        position: relative;
+        display: block;
+        width: 100%;
+        overflow: hidden;
+        background: #f3eee6;
+      }
+      .s-polaroid .frame {
+        padding: 7% 7% 24%;
+        border-radius: 2px;
+      }
+      .s-polaroid .img {
+        aspect-ratio: 1;
+      }
+      .s-polaroid .tape {
+        position: absolute;
+        top: -7%;
+        left: 50%;
+        width: 48%;
+        height: 14%;
+        transform: translateX(-50%) rotate(-5deg);
+        background: rgba(244, 184, 156, 0.82);
+        background-image: repeating-linear-gradient(
+          90deg,
+          rgba(255, 255, 255, 0.25) 0 3px,
+          transparent 3px 6px
+        );
+        z-index: 1;
+      }
+      .s-torn .frame {
+        padding: 7% 7% 14%;
+        clip-path: polygon(
+          0 0,
+          100% 0,
+          100% 96%,
+          95% 100%,
+          90% 96%,
+          85% 100%,
+          80% 96%,
+          75% 100%,
+          70% 96%,
+          65% 100%,
+          60% 96%,
+          55% 100%,
+          50% 96%,
+          45% 100%,
+          40% 96%,
+          35% 100%,
+          30% 96%,
+          25% 100%,
+          20% 96%,
+          15% 100%,
+          10% 96%,
+          5% 100%,
+          0 96%
+        );
+      }
+      .s-torn .img {
+        aspect-ratio: 3 / 5;
+      }
+      .s-torn.group .img {
+        aspect-ratio: 3 / 6.4;
+      }
+      .s-card .frame {
+        padding: 5%;
+        border-radius: 12px;
+      }
+      .s-card .img {
+        aspect-ratio: 9 / 16;
+        border-radius: 8px;
+      }
+      .s-stamp .frame {
+        padding: 10%;
+        -webkit-mask:
+          linear-gradient(#000 0 0) content-box,
+          radial-gradient(circle at 50% 50%, transparent 0 2.2px, #000 2.7px) 0 0 / 7px 7px;
+        mask:
+          linear-gradient(#000 0 0) content-box,
+          radial-gradient(circle at 50% 50%, transparent 0 2.2px, #000 2.7px) 0 0 / 7px 7px;
+      }
+      .s-stamp .img {
+        aspect-ratio: 4 / 5;
+      }
+      .s-stamp .pm {
+        position: absolute;
+        right: 1%;
+        bottom: 1%;
+        width: 40%;
+        aspect-ratio: 1;
+        border: 1.5px solid rgba(138, 74, 46, 0.6);
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        font-size: 8cqw;
+        line-height: 1.05;
+        font-weight: 800;
+        color: rgba(138, 74, 46, 0.7);
+        transform: rotate(-14deg);
+        z-index: 1;
+        background: rgba(255, 253, 249, 0.35);
+      }
+      .s-ticket .frame {
+        padding: 6% 26% 6% 6%;
+        border-radius: 6px;
+        -webkit-mask:
+          radial-gradient(circle at 0 50%, transparent 7px, #000 7.5px) 0 0 / 51% 100% no-repeat,
+          radial-gradient(circle at 100% 50%, transparent 7px, #000 7.5px) 100% 0 / 51% 100%
+            no-repeat;
+        mask:
+          radial-gradient(circle at 0 50%, transparent 7px, #000 7.5px) 0 0 / 51% 100% no-repeat,
+          radial-gradient(circle at 100% 50%, transparent 7px, #000 7.5px) 100% 0 / 51% 100%
+            no-repeat;
+      }
+      .s-ticket .img {
+        aspect-ratio: 5 / 4;
+        border-radius: 3px;
+      }
+      .s-ticket .stub {
+        position: absolute;
+        top: 10%;
+        bottom: 10%;
+        right: 6%;
+        width: 13%;
+        border-left: 1.5px dashed #cdbfae;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        writing-mode: vertical-rl;
+        font-size: 7cqw;
+        font-weight: 700;
+        color: #8a4a2e;
+      }
+      .stk .bdg {
+        position: absolute;
+        z-index: 4;
+        pointer-events: none;
+      }
+      .bdg.err {
+        top: -7px;
+        right: -7px;
+        width: 20px;
+        height: 20px;
+        border-radius: 10px;
+        background: #b3433c;
+        color: #fff;
+        font-weight: 800;
+        font-size: 12px;
+        line-height: 16px;
+        text-align: center;
+        border: 2px solid #fff;
+      }
+      .bdg.prog {
+        top: -7px;
+        right: -7px;
+        width: 20px;
+        height: 20px;
+        border-radius: 10px;
+        background: #fff;
+        padding: 2px;
+      }
+      .bdg.prog i {
+        display: block;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: conic-gradient(#8a4a2e var(--p, 40%), #e6dfd4 0);
+        -webkit-mask: radial-gradient(circle, transparent 4.5px, #000 5px);
+        mask: radial-gradient(circle, transparent 4.5px, #000 5px);
+      }
+      .bdg.seg {
+        left: 50%;
+        bottom: 9%;
+        transform: translateX(-50%);
+        background: #2a2522;
+        color: #fffdf9;
+        border-radius: 99px;
+        padding: 1px 6px;
+        font-size: clamp(7px, 11cqw, 10px);
+        font-weight: 700;
+        white-space: nowrap;
+      }
+      .st-loading .img .pic,
+      .st-broken .img .pic {
+        visibility: hidden;
+      }
+      .st-loading .img {
+        background: linear-gradient(90deg, #f3eee6 20%, #e6dfd4 50%, #f3eee6 80%) 0 0 / 220% 100%;
+        animation: shimmer 1.4s linear infinite;
+      }
+      .st-broken .img::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: center / 44% no-repeat
+          url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236f665d' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='18' height='18' rx='2'/%3E%3Cpath d='M3 16l5-5 4 4M14 13l2-2 5 5M4 4l16 16'/%3E%3C/svg%3E");
+      }
+      .stk.more .frame {
+        padding: 6%;
+        border-radius: 6px;
+      }
+      .stk.more .img {
+        aspect-ratio: 4 / 5;
+        border-radius: 3px;
+      }
+      .stk.more .img .pic {
+        filter: saturate(0.5) brightness(0.85);
+      }
+      .stk.more .back {
+        position: absolute;
+        inset: 0;
+        background: #fffdf9;
+        border-radius: 6px;
+        z-index: -1;
+      }
+      .stk.more .back.b1 {
+        transform: rotate(9deg) translate(6%, -2%);
+      }
+      .stk.more .back.b2 {
+        transform: rotate(-7deg) translate(-5%, 2%);
+        background: #f3eee6;
+      }
+      .more-n {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        background: #fffdf9;
+        color: #2a2522;
+        border-radius: 99px;
+        padding: 2px 9px;
+        font-family: var(--font-amount);
+        font-weight: 800;
+        font-size: clamp(11px, 22cqw, 18px);
+        z-index: 2;
+      }
+      .slap {
+        animation: slap 0.38s cubic-bezier(0.2, 1.5, 0.4, 1);
+      }
+      @keyframes slap {
+        from {
+          transform: translate(-50%, -50%) rotate(calc(var(--r) - 14deg)) scale(1.3);
+          opacity: 0;
+        }
+      }
+      @keyframes fade {
+        from {
+          opacity: 0;
+        }
+      }
+      @keyframes shimmer {
+        to {
+          background-position: -220% 0;
+        }
+      }
+      .rm .slap {
+        animation: fade 0.15s ease-out;
+      }
+      .rm .st-loading .img {
+        animation: none;
+      }
+      .rm * {
+        transition: none !important;
+      }
+
+      /* ---------- Drawn "photos" ---------- */
+      .pic {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+        container-type: inline-size;
+      }
+      .pic i {
+        position: absolute;
+        display: block;
+        border-radius: 50%;
+        transform: translate(-50%, -50%);
+        aspect-ratio: 1;
+      }
+      .pic.coffee {
+        background: radial-gradient(circle at 30% 20%, #ecd2b2, #a8774f 72%);
+      }
+      .pic.coffee .saucer {
+        left: 52%;
+        top: 50%;
+        width: 78%;
+        background: #f4efe7;
+        box-shadow: 0 6cqw 10cqw rgba(60, 35, 15, 0.35);
+      }
+      .pic.coffee .cup {
+        left: 52%;
+        top: 48%;
+        width: 56%;
+        background: #fffdf9;
+        box-shadow: inset 0 -2cqw 4cqw rgba(0, 0, 0, 0.08);
+      }
+      .pic.coffee .brew {
+        left: 52%;
+        top: 48%;
+        width: 44%;
+        background: radial-gradient(circle at 45% 40%, #8a5a36, #3d2414 75%);
+      }
+      .pic.coffee .art {
+        left: 52%;
+        top: 47%;
+        width: 18%;
+        aspect-ratio: 1.3;
+        background: #ead2b0;
+        border-radius: 50% 50% 45% 45%;
+      }
+      .pic.coffee .handle {
+        left: 84%;
+        top: 46%;
+        width: 14%;
+        aspect-ratio: 1.6;
+        border-radius: 40%;
+        background: #fffdf9;
+      }
+      .pic.food {
+        background: radial-gradient(circle at 50% 45%, #6a4a38, #2b1f19 75%);
+      }
+      .pic.food .pot {
+        left: 50%;
+        top: 46%;
+        width: 92%;
+        background: #3a3330;
+        box-shadow: 0 0 0 2.5cqw #5a514c;
+      }
+      .pic.food .broth {
+        left: 50%;
+        top: 46%;
+        width: 78%;
+        background: radial-gradient(circle at 40% 35%, #ef6a45, #b42a1a 70%);
+      }
+      .pic.food .v {
+        width: 15%;
+        background: #8fbf6a;
+      }
+      .pic.food .v.m {
+        background: #f3e6c8;
+        width: 11%;
+      }
+      .pic.food .v.y {
+        background: #f2c94c;
+        width: 9%;
+      }
+      .pic.food .steam {
+        width: 26%;
+        aspect-ratio: 0.5;
+        border-radius: 50%;
+        background: radial-gradient(rgba(255, 255, 255, 0.35), transparent 70%);
+      }
+      .pic.bag {
+        background: linear-gradient(160deg, #cfe0c8, #f3e6b8);
+      }
+      .pic.bag .p {
+        width: 24%;
+      }
+      .pic.bag .sack {
+        left: 50%;
+        top: 66%;
+        width: 62%;
+        aspect-ratio: 0.95;
+        border-radius: 6% 6% 10% 10%;
+        background: linear-gradient(#c99b6c, #b5855a);
+        box-shadow: 0 4cqw 8cqw rgba(60, 40, 20, 0.25);
+      }
+      .pic.bag .lbl {
+        left: 50%;
+        top: 70%;
+        width: 26%;
+        border-radius: 50%;
+        background: #fffdf9;
+        opacity: 0.8;
+      }
+      .pic.street {
+        background: linear-gradient(#2b2d4a, #7a4b5a 60%, #e3705a 120%);
+      }
+      .pic.street .lamp {
+        left: 22%;
+        top: 22%;
+        width: 40%;
+        background: radial-gradient(rgba(243, 230, 184, 0.9), transparent 65%);
+      }
+      .pic.street .road {
+        left: 50%;
+        top: 88%;
+        width: 150%;
+        aspect-ratio: 3;
+        border-radius: 50% 50% 0 0;
+        background: #2a2522;
+      }
+      .pic.street .bike {
+        left: 58%;
+        top: 70%;
+        width: 18%;
+        background: transparent;
+        box-shadow:
+          0 0 0 2.5cqw #1f1b18,
+          26cqw 0 0 -0.5cqw #1f1b18;
+      }
+      .pic.rc {
+        background: #fffdf9;
+      }
+      .pc {
+        height: 100%;
+      }
+      .pic.rc .pc {
+        color: #4a423b;
+        padding: 9cqw 8cqw;
+        display: flex;
+        flex-direction: column;
+        gap: 3cqw;
+        font-family: var(--font-mono);
+        font-size: 6.4cqw;
+        line-height: 1.25;
+      }
+      .rc .rc-h {
+        text-align: center;
+        font-size: 9cqw;
+        letter-spacing: 0.04em;
+        color: #2a2522;
+      }
+      .rc .rc-s {
+        text-align: center;
+        color: #8a8076;
+      }
+      .rc hr {
+        border: 0;
+        border-top: 0.6cqw dashed #b9ad9c;
+        margin: 1cqw 0;
+        width: 100%;
+      }
+      .rc .rc-r {
+        display: flex;
+        justify-content: space-between;
+        gap: 4cqw;
+      }
+      .rc .rc-r span:first-child {
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+      .rc .rc-t {
+        font-weight: 800;
+        color: #2a2522;
+        font-size: 7.4cqw;
+      }
+      .rc .rc-seg {
+        margin-top: auto;
+        align-self: center;
+        color: #b9ad9c;
+      }
+      .pic.bank {
+        background: #f4f6f5;
+      }
+      .pic.bank .pc {
+        color: #223;
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 3.2cqw;
+        padding: 0 7cqw 7cqw;
+        font-size: 5.6cqw;
+      }
+      .bank .bk-top {
+        margin: 0 -7cqw;
+        padding: 6cqw 7cqw 4cqw;
+        background: var(--bk, #1f6f5c);
+        color: #fff;
+        font-weight: 700;
+        font-size: 6cqw;
+      }
+      .bank .bk-ok {
+        align-self: center;
+        margin-top: 5cqw;
+        width: 20cqw;
+        height: 20cqw;
+        border-radius: 50%;
+        background: #d9efe5;
+        color: #1f6f5c;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 12cqw;
+        font-weight: 800;
+      }
+      .bank .bk-t {
+        text-align: center;
+        font-size: 6.6cqw;
+      }
+      .bank .bk-a {
+        text-align: center;
+        font-size: 12cqw;
+        font-family: var(--font-amount);
+        color: #1f6f5c;
+        margin-bottom: 3cqw;
+      }
+      .bank .bk-r {
+        display: flex;
+        justify-content: space-between;
+        gap: 3cqw;
+        border-top: 0.4cqw solid #dde3e0;
+        padding-top: 2.6cqw;
+      }
+      .bank .bk-r span:first-child {
+        color: #6b7570;
+      }
+      .bank .bk-r span:last-child {
+        font-weight: 600;
+        text-align: right;
+      }
+      .pic.ticketpic {
+        background: #fff4d6;
+      }
+      .pic.ticketpic .pc {
+        color: #3b3020;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2cqw;
+        font-family: var(--font-mono);
+        font-size: 6cqw;
+      }
+      .ticketpic b {
+        font-size: 10cqw;
+      }
+      .ticketpic .big {
+        font-family: var(--font-amount);
+        font-size: 14cqw;
+        font-weight: 800;
+      }
+
+      /* ---------- Phone pieces ---------- */
+      .tray {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        flex: none;
+        overflow: hidden;
+        padding: 2px;
+      }
+      .tt {
+        position: relative;
+        width: 42px;
+        height: 42px;
+        border-radius: 11px;
+        overflow: hidden;
+        flex: none;
+        background: var(--chip);
+        border: 2px solid var(--card);
+        box-shadow: 0 2px 6px rgba(90, 60, 30, 0.12);
+      }
+      .tt .pic {
+        font-size: 0;
+      }
+      .tt .tag {
+        position: absolute;
+        left: 2px;
+        right: 2px;
+        bottom: 2px;
+        background: rgba(42, 37, 34, 0.82);
+        color: #fff;
+        border-radius: 6px;
+        font-size: 8.5px;
+        font-weight: 700;
+        text-align: center;
+        line-height: 12px;
+      }
+      .tt .tag.err {
+        background: #b3433c;
+      }
+      .tt .ring {
+        position: absolute;
+        inset: 0;
+        background: rgba(255, 253, 249, 0.55);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .tt .ring i {
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: conic-gradient(#8a4a2e var(--p, 40%), #e6dfd4 0);
+        -webkit-mask: radial-gradient(circle, transparent 5px, #000 5.5px);
+        mask: radial-gradient(circle, transparent 5px, #000 5.5px);
+      }
+      .tt.add {
+        border: 1.5px dashed #b9ad9c;
+        background: transparent;
+        box-shadow: none;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--link);
+        font-size: 22px;
+        cursor: pointer;
+        padding: 0;
+      }
+      .tt.add:disabled {
+        color: #b9ad9c;
+        cursor: not-allowed;
+      }
+      .tray .addlbl {
+        font-size: 11.5px;
+        color: var(--link);
+        font-weight: 600;
+        line-height: 1.2;
+      }
+      .tray .addlbl.off {
+        color: var(--text-2);
+        font-weight: 500;
+      }
+      .hintcard {
+        background: var(--card);
+        border-radius: 14px;
+        padding: 9px 11px;
+        font-size: 11.5px;
+        color: var(--text-2);
+        display: flex;
+        gap: 8px;
+        align-items: flex-start;
+        flex: none;
+      }
+      .hintcard b {
+        color: var(--text);
+      }
+      .chips {
+        display: flex;
+        gap: 6px;
+        overflow: hidden;
+        flex: none;
+      }
+      .chip {
+        background: var(--card);
+        border-radius: 15px;
+        padding: 5px 10px;
+        font-size: 11.5px;
+        white-space: nowrap;
+        display: inline-flex;
+        gap: 5px;
+        align-items: center;
+      }
+      .chip.on {
+        background: var(--peach-soft);
+        font-weight: 600;
+      }
+      .chip i {
+        width: 12px;
+        height: 12px;
+        border-radius: 6px;
+        display: inline-block;
+      }
+      .card {
+        background: var(--card);
+        border-radius: 16px;
+        overflow: hidden;
+        flex: none;
+      }
+      .rowi {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 10px 13px;
+        min-height: 42px;
+        width: 100%;
+        background: none;
+        border: 0;
+        font: inherit;
+        color: inherit;
+        text-align: left;
+      }
+      button.rowi {
+        cursor: pointer;
+      }
+      .rowi + .rowi {
+        border-top: 1px solid var(--line);
+      }
+      .rowi .l {
+        color: var(--text-2);
+        font-size: 12px;
+        flex: none;
+      }
+      .rowi .v {
+        font-weight: 500;
+        text-align: right;
+        min-width: 0;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .rowi .v.ph-text {
+        color: var(--text-2);
+      }
+      .minis {
+        display: inline-flex;
+      }
+      .minis .tt {
+        width: 22px;
+        height: 22px;
+        border-radius: 6px;
+        border-width: 1.5px;
+      }
+      .minis .tt + .tt {
+        margin-left: -7px;
+      }
+      .srcb {
+        align-self: center;
+        background: var(--card);
+        border-radius: 12px;
+        padding: 4px 10px;
+        font-size: 11px;
+        color: var(--link);
+        font-weight: 600;
+        flex: none;
+      }
+      .btn {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 40px;
+        border-radius: 20px;
+        background: var(--peach);
+        color: var(--cta-text);
+        font-weight: 600;
+        font-size: 13px;
+        border: 0;
+        font-family: inherit;
+        flex: none;
+        cursor: pointer;
+        padding: 0 14px;
+      }
+      .btn.ghost {
+        background: var(--chip);
+        color: var(--link);
+      }
+      .btn.danger {
+        background: transparent;
+        color: var(--danger);
+      }
+      .row2 {
+        display: flex;
+        gap: 8px;
+      }
+      .row2 .btn {
+        flex: 1;
+      }
+      .hint {
+        color: var(--text-2);
+        font-size: 11px;
+        text-align: center;
+      }
+
+      /* Camera */
+      .cam-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 28px 14px 0;
+        font-weight: 600;
+        font-size: 14px;
+      }
+      .circ {
+        width: 34px;
+        height: 34px;
+        border-radius: 17px;
+        background: #484440;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 14px;
+      }
+      .vf {
+        position: relative;
+        margin-top: 12px;
+        aspect-ratio: 3 / 4;
+        width: 100%;
+        overflow: hidden;
+      }
+      .vf .corner {
+        position: absolute;
+        width: 26px;
+        height: 26px;
+        border-color: #f4b89c;
+        border-style: solid;
+        border-width: 0;
+        z-index: 3;
+      }
+      .vf .tl {
+        top: 12px;
+        left: 12px;
+        border-top-width: 3px;
+        border-left-width: 3px;
+      }
+      .vf .tr {
+        top: 12px;
+        right: 12px;
+        border-top-width: 3px;
+        border-right-width: 3px;
+      }
+      .vf .bl {
+        bottom: 12px;
+        left: 12px;
+        border-bottom-width: 3px;
+        border-left-width: 3px;
+      }
+      .vf .br {
+        bottom: 12px;
+        right: 12px;
+        border-bottom-width: 3px;
+        border-right-width: 3px;
+      }
+      .vf .pic.rc {
+        left: 14%;
+        right: 14%;
+        top: -10%;
+        bottom: -6%;
+        transform: rotate(1.5deg);
+      }
+      .vf .ghost {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 0;
+        height: 18%;
+        overflow: hidden;
+        z-index: 2;
+        border-bottom: 2px dashed #f4b89c;
+        background: #1f1b18;
+      }
+      .vf > .pic.rc .pc {
+        padding-top: 30%;
+      }
+      .vf .ghost .pic.rc {
+        top: auto;
+        bottom: 0;
+        height: 520%;
+        opacity: 0.5;
+      }
+      .vf .ghost span {
+        position: absolute;
+        bottom: 4px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: rgba(31, 27, 24, 0.75);
+        color: #f4b89c;
+        font-size: 10.5px;
+        border-radius: 8px;
+        padding: 2px 8px;
+        white-space: nowrap;
+      }
+      .vf .zoom {
+        position: absolute;
+        bottom: 12px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 36px;
+        height: 36px;
+        border-radius: 18px;
+        background: rgba(31, 27, 24, 0.65);
+        color: #f4b89c;
+        font-size: 12px;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 3;
+      }
+      .modes {
+        align-self: center;
+        display: flex;
+        gap: 2px;
+        background: rgba(255, 255, 255, 0.1);
+        border-radius: 16px;
+        padding: 3px;
+        margin-top: 12px;
+        font-size: 12px;
+      }
+      .modes span {
+        padding: 5px 12px;
+        border-radius: 13px;
+        color: rgba(255, 255, 255, 0.75);
+      }
+      .modes .on {
+        background: #f4b89c;
+        color: #2a1206;
+        font-weight: 600;
+      }
+      .segs {
+        display: flex;
+        gap: 6px;
+        padding: 10px 16px 0;
+        align-items: center;
+      }
+      .segs .tt {
+        width: 34px;
+        height: 46px;
+        border-radius: 6px;
+        border-color: #484440;
+      }
+      .segs .num {
+        position: absolute;
+        top: 2px;
+        left: 2px;
+        background: #f4b89c;
+        color: #2a1206;
+        font-size: 9px;
+        font-weight: 700;
+        width: 14px;
+        height: 14px;
+        border-radius: 7px;
+        text-align: center;
+        line-height: 14px;
+      }
+      .segs .undo {
+        margin-left: auto;
+        font-size: 11.5px;
+        color: #f4b89c;
+      }
+      .controls {
+        margin-top: auto;
+        margin-bottom: 20px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 24px;
+      }
+      .shutter {
+        width: 64px;
+        height: 64px;
+        border-radius: 32px;
+        border: 4px solid #f4b89c;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .shutter i {
+        width: 48px;
+        height: 48px;
+        border-radius: 24px;
+        background: #fffdf9;
+      }
+      .gal {
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
+        border: 2px solid #fff;
+        background: linear-gradient(#f8d9c8, #dad3ee);
+      }
+      .done {
+        background: #f4b89c;
+        color: #2a1206;
+        border-radius: 18px;
+        padding: 8px 12px;
+        font-weight: 600;
+        font-size: 12.5px;
+      }
+
+      /* In-phone sheet */
+      .dim {
+        position: absolute;
+        inset: 0;
+        background: rgba(31, 27, 24, 0.45);
+        z-index: 15;
+      }
+      .sheet {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 16;
+        background: var(--canvas);
+        border-radius: 24px 24px 0 0;
+        padding: 8px 12px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+        box-shadow: 0 -8px 24px rgba(40, 25, 10, 0.18);
+      }
+      .grab {
+        width: 36px;
+        height: 4px;
+        border-radius: 2px;
+        background: #cdc3b4;
+        align-self: center;
+        flex: none;
+      }
+      .sheet .ttl {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        font-weight: 600;
+      }
+      .sheet .ttl span {
+        color: var(--text-2);
+        font-size: 11.5px;
+        font-weight: 500;
+      }
+      .sec {
+        font-size: 10.5px;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--text-2);
+      }
+      .seg-ctl {
+        display: flex;
+        background: var(--chip);
+        border-radius: 12px;
+        padding: 3px;
+        gap: 2px;
+      }
+      .seg-ctl button {
+        flex: 1;
+        border: 0;
+        background: transparent;
+        border-radius: 9px;
+        padding: 6px 4px;
+        font: inherit;
+        font-size: 11.5px;
+        color: var(--text-2);
+        cursor: pointer;
+        min-height: 30px;
+      }
+      .seg-ctl button[aria-checked='true'] {
+        background: var(--card);
+        color: var(--text);
+        font-weight: 600;
+        box-shadow: 0 1px 3px rgba(40, 25, 10, 0.12);
+      }
+      .swatches {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 6px;
+      }
+      .sw {
+        position: relative;
+        border: 0;
+        background: var(--card);
+        border-radius: 12px;
+        padding: 0 0 4px;
+        font: inherit;
+        font-size: 9.5px;
+        color: var(--text-2);
+        cursor: pointer;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 2px;
+        min-height: 80px;
+        line-height: 1.15;
+      }
+      .sw .box {
+        position: relative;
+        width: 100%;
+        height: 52px;
+      }
+      .sw .stk {
+        display: block;
+        pointer-events: none;
+      }
+      .sw[aria-checked='true'] {
+        outline: 2.5px solid var(--link);
+        outline-offset: 1px;
+        color: var(--text);
+        font-weight: 600;
+      }
+      .sw .dflt {
+        display: block;
+        font-size: 8px;
+        color: var(--link);
+        font-weight: 700;
+      }
+      .acts {
+        display: flex;
+        flex-direction: column;
+      }
+      .acts button {
+        border: 0;
+        background: var(--card);
+        text-align: left;
+        font: inherit;
+        padding: 8px 12px;
+        min-height: 34px;
+        color: var(--text);
+        cursor: pointer;
+        display: flex;
+        justify-content: space-between;
+      }
+      .acts button:first-child {
+        border-radius: 12px 12px 0 0;
+      }
+      .acts button:last-child {
+        border-radius: 0 0 12px 12px;
+      }
+      .acts button + button {
+        border-top: 1px solid var(--line);
+      }
+      .acts .danger {
+        color: var(--danger);
+      }
+      .asheet {
+        position: absolute;
+        left: 8px;
+        right: 8px;
+        bottom: 10px;
+        z-index: 16;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .asheet .acts button {
+        justify-content: center;
+        color: var(--link);
+        min-height: 44px;
+      }
+      .asheet .cancel {
+        border: 0;
+        border-radius: 12px;
+        background: var(--card);
+        font: inherit;
+        font-weight: 600;
+        min-height: 44px;
+        color: var(--link);
+        cursor: pointer;
+      }
+      .alertcard {
+        position: absolute;
+        left: 10px;
+        right: 10px;
+        bottom: 12px;
+        z-index: 16;
+        background: var(--card);
+        border-radius: 18px;
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        box-shadow: 0 10px 30px rgba(40, 25, 10, 0.25);
+      }
+      .alertcard b {
+        font-size: 13.5px;
+      }
+      .alertcard p {
+        font-size: 11.5px;
+        color: var(--text-2);
+      }
+
+      /* Journal */
+      .tabtitle {
+        justify-content: center;
+        font-weight: 700;
+        font-size: 16px;
+      }
+      .day {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-end;
+        padding: 0 4px;
+        flex: none;
+      }
+      .day b {
+        font-size: 15px;
+      }
+      .day span {
+        display: block;
+        color: var(--text-2);
+        font-size: 11px;
+      }
+      .shelf {
+        display: flex;
+        gap: 10px;
+        overflow-x: auto;
+        flex: none;
+        padding: 6px 2px 4px;
+        scrollbar-width: none;
+      }
+      .jcard {
+        width: 124px;
+        flex: none;
+      }
+      .fab {
+        position: absolute;
+        left: 50%;
+        bottom: 78px;
+        transform: translateX(-50%);
+        background: var(--peach);
+        color: var(--cta-text);
+        border-radius: 22px;
+        padding: 10px 18px;
+        font-weight: 600;
+        font-size: 13px;
+        z-index: 8;
+        box-shadow: 0 8px 16px rgba(138, 74, 46, 0.28);
+        white-space: nowrap;
+      }
+      .tabs {
+        position: absolute;
+        left: 12px;
+        right: 12px;
+        bottom: 12px;
+        height: 52px;
+        border-radius: 26px;
+        background: rgba(255, 253, 249, 0.92);
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        align-items: center;
+        text-align: center;
+        font-size: 10.5px;
+        color: #5a524a;
+        box-shadow: 0 8px 20px rgba(90, 60, 30, 0.12);
+        z-index: 8;
+      }
+      .tabs .on {
+        color: var(--link);
+        font-weight: 700;
+      }
+
+      /* Viewer */
+      .vw {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        background: #1f1b18;
+        color: #fff;
+      }
+      .vw-top {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 26px 10px 8px;
+        flex: none;
+      }
+      .vw-btn {
+        min-width: 44px;
+        min-height: 36px;
+        border-radius: 18px;
+        border: 0;
+        background: rgba(255, 255, 255, 0.12);
+        color: #fff;
+        font: inherit;
+        font-size: 13px;
+        padding: 0 12px;
+        cursor: pointer;
+      }
+      .vw-count {
+        flex: 1;
+        text-align: center;
+        font-size: 12.5px;
+        font-weight: 600;
+      }
+      .vw-stage {
+        position: relative;
+        flex: 1;
+        min-height: 0;
+        overflow: hidden;
+        container-type: size;
+        touch-action: pan-y;
+      }
+      .vw-track {
+        display: flex;
+        height: 100%;
+        transition: transform 0.28s ease;
+      }
+      .vw-page {
+        flex: 0 0 100%;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .vframe {
+        position: relative;
+        width: min(calc(100cqw - 24px), calc((100cqh - 24px) * var(--ar)));
+        aspect-ratio: var(--ar);
+        border-radius: 6px;
+        overflow: hidden;
+        flex: none;
+      }
+      .vw-scroll {
+        height: 100%;
+        width: 100%;
+        overflow-y: auto;
+        padding: 12px 22px 20px;
+      }
+      .vw-scroll .vframe {
+        width: 100%;
+        border-radius: 0;
+      }
+      .vw-scroll .vframe:first-child {
+        border-radius: 6px 6px 0 0;
+      }
+      .vw-scroll .cut {
+        position: relative;
+        height: 0;
+        border-top: 1.5px dashed rgba(244, 184, 156, 0.8);
+      }
+      .vw-scroll .cut span {
+        position: absolute;
+        right: -2px;
+        top: -9px;
+        background: #1f1b18;
+        color: #f4b89c;
+        font-size: 10px;
+        padding: 0 4px;
+      }
+      .vw-nav {
+        position: absolute;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 36px;
+        height: 44px;
+        border-radius: 12px;
+        border: 0;
+        background: rgba(31, 27, 24, 0.6);
+        color: #fff;
+        font-size: 20px;
+        cursor: pointer;
+        z-index: 2;
+      }
+      .vw-nav.prev {
+        left: 6px;
+      }
+      .vw-nav.next {
+        right: 6px;
+      }
+      .vw-nav:disabled {
+        opacity: 0.25;
+        cursor: default;
+      }
+      .vw-thumbs {
+        display: flex;
+        gap: 6px;
+        justify-content: center;
+        padding: 8px 10px 18px;
+        flex: none;
+      }
+      .vw-thumbs button {
+        position: relative;
+        width: 36px;
+        height: 36px;
+        border-radius: 9px;
+        overflow: hidden;
+        border: 2px solid transparent;
+        padding: 0;
+        background: #3a332e;
+        cursor: pointer;
+      }
+      .vw-thumbs button[aria-current='true'] {
+        border-color: #f4b89c;
+      }
+      .vw-err {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+        color: rgba(255, 255, 255, 0.8);
+        font-size: 13px;
+      }
+      .vw-modal {
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        background: rgba(20, 16, 13, 0.72);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+      }
+      .vw-modal[hidden] {
+        display: none;
+      }
+      .vw-modal .phone {
+        height: min(640px, calc(100vh - 32px));
+        animation: fade 0.18s ease-out;
+      }
+
+      /* Playground */
+      .playground {
+        display: grid;
+        grid-template-columns: minmax(260px, 320px) minmax(260px, 1fr);
+        gap: 28px;
+        align-items: start;
+        background: var(--panel);
+        border-radius: 20px;
+        padding: 20px;
+      }
+      @media (max-width: 700px) {
+        .playground {
+          grid-template-columns: 1fr;
+        }
+      }
+      .playground .ph {
+        width: 100%;
+        touch-action: none;
+      }
+      .pg-ctl {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .pg-ctl .grp {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        align-items: center;
+      }
+      .pg-ctl button {
+        min-height: 36px;
+        min-width: 40px;
+        border-radius: 10px;
+        border: 1px solid var(--rule);
+        background: transparent;
+        color: var(--ink);
+        font: inherit;
+        font-size: 13px;
+        padding: 0 10px;
+        cursor: pointer;
+      }
+      .pg-ctl pre {
+        margin: 0;
+        background: rgba(0, 0, 0, 0.06);
+        border-radius: 10px;
+        padding: 10px 12px;
+        font-family: var(--font-mono);
+        font-size: 12.5px;
+        overflow-x: auto;
+      }
+      .pg-ctl p {
+        font-size: 13px;
+        color: var(--ink-2);
+      }
+      .sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .slap {
+          animation: fade 0.15s ease-out;
+        }
+        .st-loading .img {
+          animation: none;
+        }
+        .vw-track {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="brief">
+        <span class="eyebrow">Billet · Issue TBD · Mockup đề xuất</span>
+        <h1>Nhiều ảnh cho một khoản chi</h1>
+        <p>
+          Ảnh chính giữ khoảnh khắc; hóa đơn, hóa đơn dài và ảnh chuyển khoản được dán lên như
+          sticker. Sticker chỉ được vẽ lúc hiển thị, mỗi ảnh vẫn lưu riêng. Chạm bất kỳ sticker nào
+          trên trang để mở trình xem toàn màn hình; vuốt, dùng nút ‹ › hoặc phím ← → để chuyển ảnh,
+          Esc để đóng.
+        </p>
+        <p>
+          Cơ chế, contract đề xuất và câu hỏi mở nằm trong
+          <code>docs/technical-design/07-multi-photo-capture.md</code>. Màu và kiểu chữ lấy từ
+          <code>apps/expo/features/ui/theme.ts</code>; ảnh trong mockup là hình vẽ bằng CSS.
+        </p>
+      </header>
+
+      <div class="toolbar" role="group" aria-label="Tùy chọn hiển thị mockup">
+        <strong>Hiển thị</strong>
+        <label><input id="opt-tilt" type="checkbox" checked /> Góc nghiêng</label>
+        <label><input id="opt-safe" type="checkbox" /> Vùng an toàn của sticker</label>
+        <label><input id="opt-rm" type="checkbox" /> Giảm chuyển động</label>
+      </div>
+
+      <section aria-labelledby="h-styles">
+        <div class="section-head">
+          <h2 id="h-styles">Năm kiểu sticker</h2>
+          <p>
+            Cùng một vị trí (ô 1, trên phải), cùng cỡ, chỉ khác khung.
+            <code>stickerStyle = null</code> nghĩa là dùng mặc định theo loại ảnh, nên đổi bảng mặc
+            định sau này cũng áp dụng cho khoản cũ.
+          </p>
+        </div>
+        <div class="styles" id="styles" style="margin-top: 20px"></div>
+      </section>
+
+      <section aria-labelledby="h-states">
+        <div class="section-head">
+          <h2 id="h-states">Trạng thái của sticker</h2>
+          <p>
+            Không trạng thái nào chỉ dựa vào màu: lỗi luôn có dấu “!” và chữ trong khay ảnh; đang
+            tải có vòng tiến độ. Bật “Giảm chuyển động” để thấy hiệu ứng nhấp nháy và “dán” bị thay
+            bằng fade.
+          </p>
+        </div>
+        <div class="states" id="states" style="margin-top: 20px"></div>
+      </section>
+
+      <section aria-labelledby="h-screens">
+        <div class="section-head">
+          <h2 id="h-screens">Màn hình và hành trình</h2>
+          <p>
+            Theo thứ tự đọc của thiết kế: camera, review (0, 1, nhiều ảnh), nhận ảnh chuyển khoản,
+            sheet ảnh, nhật ký, chi tiết, trình xem.
+          </p>
+        </div>
+        <div class="screens" style="margin-top: 24px">
+          <!-- 1 Camera -->
+          <figure>
+            <div
+              class="phone dark"
+              role="img"
+              aria-label="Camera ở chế độ Ảnh, có chip chọn chế độ Hóa đơn dài"
+            >
+              <div class="cam-top">
+                <span class="circ">✕</span><span>Thêm chi tiêu</span><span class="circ">ϟ</span>
+              </div>
+              <div class="vf">
+                <div class="pic food" data-pic="food"></div>
+                <span class="corner tl"></span><span class="corner tr"></span
+                ><span class="corner bl"></span><span class="corner br"></span>
+                <span class="zoom">1×</span>
+              </div>
+              <div class="modes"><span class="on">Ảnh</span><span>Hóa đơn dài</span></div>
+              <div class="controls">
+                <span class="gal"></span><span class="shutter"><i></i></span
+                ><span class="circ" style="width: 44px; height: 44px; border-radius: 22px">⟲</span>
+              </div>
+            </div>
+            <figcaption>
+              <span class="who">1 · Camera</span>
+              <h2>Chụp ảnh chính</h2>
+              <p>
+                Không đổi: bấm chụp là vào review. Chỉ thêm chip chế độ phía trên nút chụp. Mở từ
+                review với
+                <code>mode=attach</code> thì tiêu đề thành “Thêm ảnh đính kèm” và chụp xong quay về
+                review.
+              </p>
+            </figcaption>
+          </figure>
+
+          <!-- 2 Long receipt -->
+          <figure>
+            <div
+              class="phone dark"
+              role="img"
+              aria-label="Camera chế độ Hóa đơn dài, đã chụp hai đoạn, có dải khớp mép"
+            >
+              <div class="cam-top">
+                <span class="circ">✕</span><span>Hóa đơn dài · đoạn 3</span
+                ><span class="circ">ϟ</span>
+              </div>
+              <div class="vf">
+                <div data-pic="rc3"></div>
+                <div class="ghost">
+                  <div data-pic="rc2"></div>
+                  <span>Khớp mép này với đoạn trước</span>
+                </div>
+                <span class="corner bl"></span><span class="corner br"></span>
+              </div>
+              <div class="segs">
+                <span class="tt"><span data-pic="rc1"></span><span class="num">1</span></span>
+                <span class="tt"><span data-pic="rc2"></span><span class="num">2</span></span>
+                <span class="undo">Bỏ đoạn cuối</span>
+              </div>
+              <div class="controls">
+                <span style="font-size: 12px; color: #bbb; width: 60px">Còn 3 chỗ</span
+                ><span class="shutter"><i></i></span><span class="done">Xong (2)</span>
+              </div>
+            </div>
+            <figcaption>
+              <span class="who">2 · Camera · Hóa đơn dài</span>
+              <h2>Chụp liên tiếp</h2>
+              <p>
+                Mỗi lần bấm là một đoạn. Dải mờ phía trên là mép dưới của đoạn trước để chồng lấn;
+                không bắt buộc khớp. Các đoạn thành một nhóm và hiển thị như một sticker biên lai
+                dài. Mỗi đoạn tính vào giới hạn 5 ảnh đính kèm.
+              </p>
+            </figcaption>
+          </figure>
+
+          <!-- 3 Review empty, interactive -->
+          <figure>
+            <div
+              class="phone"
+              id="p-draft"
+              role="group"
+              aria-label="Review, chưa có ảnh đính kèm, thêm ảnh được"
+            >
+              <div class="glass">
+                <span class="x" aria-hidden="true">✕</span><span class="title">Khoản chi mới</span
+                ><span class="save">Lưu</span>
+              </div>
+              <div class="scroll">
+                <div class="ph" data-g="draft" data-max="3"></div>
+                <div class="tray" id="draft-tray"></div>
+                <span class="sr" role="status" id="draft-status"></span>
+                <div class="hintcard" id="draft-hint">
+                  <span aria-hidden="true">✦</span
+                  ><span
+                    ><b>Thêm hóa đơn hoặc chuyển khoản</b> làm sticker cạnh ảnh này. Chạm sticker để
+                    xem đầy đủ.</span
+                  >
+                </div>
+                <div class="chips">
+                  <span class="chip on"><i style="background: #f8d9c8"></i>Ăn uống</span
+                  ><span class="chip"><i style="background: #f3e6b8"></i>Cà phê</span
+                  ><span class="chip"><i style="background: #cfe0c8"></i>Đi lại</span>
+                </div>
+              </div>
+              <div id="draft-sheet" hidden>
+                <div class="dim"></div>
+                <div class="asheet" role="menu" aria-label="Thêm ảnh">
+                  <div class="acts">
+                    <button role="menuitem" data-add="camera">Chụp thêm</button>
+                    <button role="menuitem" data-add="long">Chụp hóa đơn dài (3 đoạn)</button>
+                    <button role="menuitem" data-add="library">Chọn từ thư viện</button>
+                  </div>
+                  <button class="cancel" data-add="cancel">Hủy</button>
+                </div>
+              </div>
+            </div>
+            <figcaption>
+              <span class="who">3 · Review · 0 ảnh đính kèm · tương tác</span>
+              <h2>Thêm ảnh</h2>
+              <p>
+                Chạm <b>＋</b> trong khay. “Chụp thêm” dán một hóa đơn, “Hóa đơn dài” dán một nhóm 3
+                đoạn, “Thư viện” dán ảnh chuyển khoản (OCR đoán loại). Đến ô thứ 4 thì xuất hiện
+                chồng +N; đủ 5 ảnh thì ＋ bị tắt và nói rõ lý do.
+              </p>
+              <button class="linkbtn" id="draft-reset" type="button">Làm lại từ đầu</button>
+            </figcaption>
+          </figure>
+
+          <!-- 4 Review 1 attachment -->
+          <figure>
+            <div
+              class="phone"
+              role="group"
+              aria-label="Review với một hóa đơn đính kèm và gợi ý số tiền từ hóa đơn"
+            >
+              <div class="glass">
+                <span class="x" aria-hidden="true">✕</span><span class="title">Khoản chi mới</span
+                ><span class="save">Lưu</span>
+              </div>
+              <div class="scroll">
+                <div class="ph" data-g="one" data-max="3"></div>
+                <span class="srcb">Số tiền · Từ hóa đơn · ảnh 2</span>
+                <div class="tray" data-tray="one"></div>
+                <div class="card">
+                  <div class="rowi">
+                    <span class="l">Cửa hàng</span
+                    ><span class="v"
+                      >Là Việt
+                      <span style="color: var(--link); font-size: 11px">· Từ hóa đơn</span></span
+                    >
+                  </div>
+                  <div class="rowi">
+                    <span class="l">Thời gian</span><span class="v">27/11 · 08:42</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <figcaption>
+              <span class="who">4 · Review · 1 ảnh đính kèm</span>
+              <h2>Hóa đơn thành sticker</h2>
+              <p>
+                Ảnh chính là ly cà phê; hóa đơn là sticker biên lai xé ở ô 1. OCR đọc cả ảnh đính
+                kèm, nhãn nguồn ghi rõ ảnh nào. Ảnh thêm sau khi người dùng đã sửa số tiền chỉ hiện
+                chip gợi ý, không ghi đè.
+              </p>
+            </figcaption>
+          </figure>
+
+          <!-- 5 Review many + failure + offline -->
+          <figure>
+            <div
+              class="phone"
+              role="group"
+              aria-label="Review với năm ảnh đính kèm, một ảnh lỗi tải lên, đang offline"
+            >
+              <div class="glass">
+                <span class="x" aria-hidden="true">✕</span><span class="title">Khoản chi mới</span
+                ><span class="save">Lưu</span>
+              </div>
+              <div class="offline" role="status">
+                <span aria-hidden="true">☁︎</span> Đang offline · Ảnh giữ trên máy
+              </div>
+              <div class="scroll" style="padding-top: 98px">
+                <div class="ph" data-g="mart" data-max="3"></div>
+                <div class="tray" data-tray="mart"></div>
+              </div>
+              <div class="dim" style="background: rgba(31, 27, 24, 0.25)"></div>
+              <div class="alertcard" role="alertdialog" aria-label="Một ảnh chưa tải lên">
+                <b>1 ảnh chưa tải lên</b>
+                <p>Ảnh 3 (hóa đơn) tải lên lỗi. Khoản chi vẫn lưu được nếu bỏ ảnh này.</p>
+                <button class="btn">Thử lại</button>
+                <div class="row2">
+                  <button class="btn ghost">Lưu không kèm ảnh lỗi</button
+                  ><button class="btn ghost">Ở lại</button>
+                </div>
+              </div>
+            </div>
+            <figcaption>
+              <span class="who">5 · Review · nhiều ảnh, lỗi, offline</span>
+              <h2>Đầy, lỗi và mất mạng</h2>
+              <p>
+                5 ảnh đính kèm: 2 sticker và chồng +3. Upload chạy nền, không khóa nhập. Bấm Lưu khi
+                còn ảnh lỗi thì hỏi ba lựa chọn; ảnh chính lỗi thì không có “Lưu không kèm”. Offline
+                vẫn thêm/xóa/sắp xếp được.
+              </p>
+            </figcaption>
+          </figure>
+
+          <!-- 6 Share intake -->
+          <figure>
+            <div
+              class="phone"
+              role="group"
+              aria-label="Review sau khi nhận ảnh chuyển khoản, chưa có ảnh chính"
+            >
+              <div class="glass">
+                <span class="x" aria-hidden="true">✕</span
+                ><span class="title">Từ app ngân hàng</span><span class="save">Lưu</span>
+              </div>
+              <div class="scroll">
+                <div class="ph" data-g="share" data-max="3"></div>
+                <span class="srcb">Số tiền, thời gian · Từ chuyển khoản</span>
+                <div class="hintcard" style="flex-direction: column; gap: 8px">
+                  <span
+                    ><b>Thêm ảnh khoảnh khắc?</b> Ảnh chuyển khoản đã được dán làm sticker.</span
+                  >
+                  <div class="row2">
+                    <button class="btn">Chụp ảnh</button><button class="btn ghost">Chọn ảnh</button>
+                  </div>
+                  <span class="hint">Hoặc lưu luôn, Billet dùng nền giấy</span>
+                </div>
+              </div>
+            </div>
+            <figcaption>
+              <span class="who">6 · Nhận ảnh chia sẻ</span>
+              <h2>Chuyển khoản không làm ảnh chính</h2>
+              <p>
+                Ảnh chia sẻ vào làm đính kèm <code>transfer</code>, kiểu tem thư. Ảnh chính trống
+                dùng nền giấy; người dùng chụp/chọn ảnh đẹp hơn hoặc lưu luôn. Muốn dùng ảnh chụp
+                màn hình làm nền thì “Đặt làm ảnh chính” trong sheet ảnh.
+              </p>
+            </figcaption>
+          </figure>
+
+          <!-- 7 Sheet -->
+          <figure>
+            <div
+              class="phone"
+              id="p-sheet"
+              role="group"
+              aria-label="Sheet tùy chỉnh ảnh đính kèm: loại ảnh, kiểu sticker, thao tác"
+            >
+              <div class="scroll" style="padding-top: 30px; align-items: center">
+                <div class="ph" data-g="lau" data-max="3" data-sel="1" style="width: 56%"></div>
+              </div>
+              <div class="sheet">
+                <div class="grab"></div>
+                <div class="ttl">Ảnh 3 / 6 <span id="sheet-kind-label">Chuyển khoản</span></div>
+                <span class="sec">Loại ảnh</span>
+                <div class="seg-ctl" role="radiogroup" aria-label="Loại ảnh" id="sheet-kind"></div>
+                <span class="sec">Kiểu sticker</span>
+                <div
+                  class="swatches"
+                  role="radiogroup"
+                  aria-label="Kiểu sticker"
+                  id="sheet-styles"
+                ></div>
+                <div class="acts">
+                  <button data-viewer="lau:2">Xem toàn màn hình <span>›</span></button>
+                  <button>Đặt làm ảnh chính</button>
+                  <button>Đưa lên trước · Đưa ra sau</button>
+                  <button class="danger">Xóa ảnh</button>
+                </div>
+              </div>
+            </div>
+            <figcaption>
+              <span class="who">7 · Sheet ảnh · tương tác</span>
+              <h2>Chọn loại và kiểu</h2>
+              <p>
+                Mở bằng chạm thumbnail trong khay hoặc nhấn giữ sticker. Chọn kiểu là thấy ngay trên
+                ảnh phía trên (và trên màn chi tiết ở dưới). Đổi loại ảnh thì kiểu mặc định đổi
+                theo, trừ khi đã chọn tay. Mọi thao tác kéo đều có nút ở đây.
+              </p>
+            </figcaption>
+          </figure>
+
+          <!-- 8 Journal -->
+          <figure>
+            <div class="phone" role="group" aria-label="Nhật ký với các thẻ có sticker">
+              <div class="glass tabtitle"><span>Nhật ký</span></div>
+              <div class="scroll" style="padding-top: 66px; gap: 6px">
+                <div class="day">
+                  <div><b>Hôm nay</b><span>3 khoảnh khắc</span></div>
+                  <b class="amt">1.045.000₫</b>
+                </div>
+                <div class="shelf">
+                  <div class="jcard">
+                    <div
+                      class="ph sm"
+                      data-g="one"
+                      data-max="2"
+                      data-w="0.3"
+                      data-journal="1"
+                    ></div>
+                  </div>
+                  <div class="jcard">
+                    <div
+                      class="ph sm"
+                      data-g="lau"
+                      data-max="2"
+                      data-w="0.3"
+                      data-journal="1"
+                    ></div>
+                  </div>
+                  <div class="jcard">
+                    <div
+                      class="ph sm"
+                      data-g="share"
+                      data-max="2"
+                      data-w="0.3"
+                      data-journal="1"
+                    ></div>
+                  </div>
+                </div>
+                <div class="day">
+                  <div><b>Hôm qua</b><span>2 khoảnh khắc</span></div>
+                  <b class="amt">150.000₫</b>
+                </div>
+                <div class="shelf">
+                  <div class="jcard">
+                    <div
+                      class="ph sm"
+                      data-g="slow"
+                      data-max="2"
+                      data-w="0.3"
+                      data-journal="1"
+                    ></div>
+                  </div>
+                  <div class="jcard">
+                    <div
+                      class="ph sm"
+                      data-g="plain"
+                      data-max="2"
+                      data-w="0.3"
+                      data-journal="1"
+                    ></div>
+                  </div>
+                </div>
+              </div>
+              <span class="fab">📷 Thêm chi tiêu</span>
+              <div class="tabs">
+                <div>Bảng</div>
+                <div class="on">Nhật ký</div>
+                <div>Thống kê</div>
+              </div>
+            </div>
+            <figcaption>
+              <span class="who">8 · Nhật ký</span>
+              <h2>Thẻ có sticker</h2>
+              <p>
+                Tối đa 2 sticker mỗi thẻ, phần dư là +N. Chuyển khoản không ảnh chính hiện trên nền
+                giấy. Hôm qua: một sticker đang tải và một ảnh lỗi, vẫn chạm được. Với trình đọc màn
+                hình, thẻ là một nút “… kèm 3 ảnh” có thao tác “Xem ảnh đính kèm”.
+              </p>
+            </figcaption>
+          </figure>
+
+          <!-- 9 Detail -->
+          <figure>
+            <div
+              class="phone"
+              role="group"
+              aria-label="Chi tiết khoản chi với sticker và hàng ảnh đính kèm"
+            >
+              <div class="glass">
+                <span class="link">‹ Journal</span><span class="title">Chi tiết</span
+                ><span class="link" style="font-weight: 600">Sửa</span>
+              </div>
+              <div class="scroll">
+                <div class="ph" data-g="lau" data-max="3"></div>
+                <div class="card">
+                  <div class="rowi">
+                    <span class="l">Thời gian</span><span class="v">Hôm nay · 19:42</span>
+                  </div>
+                  <div class="rowi">
+                    <span class="l">Cửa hàng</span><span class="v">Lẩu Phan</span>
+                  </div>
+                  <button class="rowi" data-viewer="lau:1" type="button">
+                    <span class="l">Ảnh đính kèm</span
+                    ><span class="v"
+                      ><span class="minis" data-minis="lau"></span>5 ảnh
+                      <span style="color: var(--text-2)">›</span></span
+                    >
+                  </button>
+                </div>
+              </div>
+            </div>
+            <figcaption>
+              <span class="who">9 · Chi tiết</span>
+              <h2>Ba sticker và một hàng</h2>
+              <p>
+                Tối đa 3 sticker. Hóa đơn dài 3 đoạn chiếm một ô với nhãn “3 đoạn”. Hàng “Ảnh đính
+                kèm” là đường không cử chỉ để vào trình xem, mở từ ảnh 2. “Sửa” mở form có khay ảnh
+                như review.
+              </p>
+            </figcaption>
+          </figure>
+
+          <!-- 10 Viewer inline -->
+          <figure>
+            <div
+              class="phone dark"
+              id="p-viewer"
+              role="group"
+              aria-label="Trình xem toàn màn hình"
+            ></div>
+            <figcaption>
+              <span class="who">10 · Trình xem · tương tác</span>
+              <h2>Xem đầy đủ</h2>
+              <p>
+                Ảnh chính rồi ảnh đính kèm theo thứ tự. Nhóm hóa đơn dài cuộn dọc liền một tờ. Vuốt
+                ngang, nút ‹ ›, dải thumbnail hoặc phím mũi tên. Trong ngữ cảnh sửa có thêm nút “Tùy
+                chỉnh” mở sheet ảnh.
+              </p>
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section aria-labelledby="h-pg">
+        <div class="section-head" style="margin-bottom: 18px">
+          <h2 id="h-pg">P2 · Tự đặt vị trí sticker</h2>
+          <p>
+            Không có ở MVP. Kéo sticker, hoặc dùng các nút (đường không cử chỉ). Tâm sticker bị kẹp
+            trong vùng an toàn; vùng gạch chéo là nơi tiêu đề, số tiền và danh mục nằm. Bật “Tiêu đề
+            hai dòng” để thấy sticker tự lùi lên. Giá trị lưu là tọa độ chuẩn hóa theo khung 3:4.
+          </p>
+        </div>
+        <div class="playground">
+          <div class="ph always-safe" id="pg"></div>
+          <div class="pg-ctl">
+            <div class="grp" role="group" aria-label="Di chuyển">
+              <button data-pg="up" aria-label="Lên">↑</button
+              ><button data-pg="down" aria-label="Xuống">↓</button
+              ><button data-pg="left" aria-label="Trái">←</button
+              ><button data-pg="right" aria-label="Phải">→</button>
+            </div>
+            <div class="grp" role="group" aria-label="Cỡ và góc">
+              <button data-pg="smaller">Nhỏ hơn</button><button data-pg="bigger">Lớn hơn</button
+              ><button data-pg="rotl">Xoay trái</button><button data-pg="rotr">Xoay phải</button>
+            </div>
+            <div class="grp">
+              <button data-pg="auto">Về vị trí tự động</button>
+              <label style="display: inline-flex; gap: 8px; align-items: center; font-size: 13px"
+                ><input type="checkbox" id="pg-two" /> Tiêu đề hai dòng</label
+              >
+            </div>
+            <pre id="pg-out" aria-live="polite"></pre>
+            <p>
+              <code>placement = null</code> là bố cục tự động. Khi có giá trị, renderer vẫn kẹp lại
+              theo vùng an toàn của màn hình đang vẽ, nên nội dung chính không bị che dù overlay cao
+              lên. Sticker đang focus cũng di chuyển được bằng phím mũi tên.
+            </p>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div
+      class="vw-modal"
+      id="vw-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Trình xem ảnh"
+      hidden
+    >
+      <div class="phone dark" id="vw-modal-phone"></div>
+    </div>
+
+    <script>
+      ;(function () {
+        'use strict'
+
+        // ---------- Drawn pictures ----------
+        function receipt(o) {
+          var h = ''
+          if (o.head)
+            h +=
+              '<b class="rc-h">' +
+              o.shop +
+              '</b><span class="rc-s">' +
+              (o.sub || '') +
+              '</span><hr>'
+          o.rows.forEach(function (r) {
+            h += '<span class="rc-r"><span>' + r[0] + '</span><span>' + r[1] + '</span></span>'
+          })
+          if (o.total)
+            h +=
+              '<hr><span class="rc-r rc-t"><span>TỔNG CỘNG</span><span>' +
+              o.total +
+              '</span></span><span class="rc-s">Cảm ơn quý khách</span>'
+          if (o.seg) h += '<span class="rc-seg">' + o.seg + '</span>'
+          return '<div class="pic rc"><div class="pc">' + h + '</div></div>'
+        }
+        function bank(o) {
+          return (
+            '<div class="pic bank" style="--bk:' +
+            o.color +
+            '"><div class="pc">' +
+            '<span class="bk-top">Ngân hàng của bạn</span><span class="bk-ok">✓</span>' +
+            '<b class="bk-t">Chuyển tiền thành công</b><b class="bk-a">' +
+            o.amount +
+            '</b>' +
+            '<span class="bk-r"><span>Người nhận</span><span>' +
+            o.to +
+            '</span></span>' +
+            '<span class="bk-r"><span>Thời gian</span><span>' +
+            o.time +
+            '</span></span>' +
+            '<span class="bk-r"><span>Nội dung</span><span>' +
+            o.note +
+            '</span></span>' +
+            '<span class="bk-r"><span>Mã GD</span><span>' +
+            o.code +
+            '</span></span></div></div>'
+          )
+        }
+        var lauRows = [
+          ['Lẩu thái (L)', '289.000'],
+          ['Bò Mỹ', '129.000'],
+          ['Nấm tổng hợp', '59.000'],
+          ['Rau thêm', '25.000'],
+          ['Mì trứng x2', '30.000'],
+          ['Trà đá x3', '15.000'],
+          ['Khăn lạnh x3', '9.000'],
+          ['Đậu phụ', '20.000'],
+        ]
+        var PIC = {
+          coffee:
+            '<div class="pic coffee"><i class="saucer"></i><i class="handle"></i><i class="cup"></i><i class="brew"></i><i class="art"></i></div>',
+          food:
+            '<div class="pic food"><i class="pot"></i><i class="broth"></i>' +
+            '<i class="v" style="left:38%;top:36%"></i><i class="v" style="left:62%;top:54%"></i>' +
+            '<i class="v m" style="left:58%;top:34%"></i><i class="v m" style="left:40%;top:56%"></i>' +
+            '<i class="v y" style="left:50%;top:46%"></i><i class="steam" style="left:30%;top:16%"></i><i class="steam" style="left:66%;top:12%"></i></div>',
+          bag:
+            '<div class="pic bag"><i class="p" style="left:36%;top:38%;background:#f2994a"></i><i class="p" style="left:58%;top:34%;background:#8fbf6a;width:28%"></i>' +
+            '<i class="p" style="left:48%;top:42%;background:#d9492f;width:20%"></i><i class="sack"></i><i class="lbl"></i></div>',
+          street:
+            '<div class="pic street"><i class="lamp"></i><i class="road"></i><i class="bike"></i></div>',
+          'rc-cafe': receipt({
+            head: true,
+            shop: 'LÀ VIỆT',
+            sub: '27/11/2026 08:42',
+            rows: [['Bạc xỉu nóng', '45.000']],
+            total: '45.000',
+          }),
+          rc1: receipt({
+            head: true,
+            shop: 'LẨU PHAN',
+            sub: 'Bàn 12 · 27/11/2026',
+            rows: lauRows.slice(0, 4),
+            seg: '— 1 —',
+          }),
+          rc2: receipt({ rows: lauRows.slice(3, 8), seg: '— 2 —' }),
+          rc3: receipt({
+            rows: [
+              ['Đậu phụ', '20.000'],
+              ['Phụ thu', '24.000'],
+            ],
+            total: '600.000',
+            seg: '— 3 —',
+          }),
+          invoice: receipt({
+            head: true,
+            shop: 'HÓA ĐƠN GTGT',
+            sub: 'Mẫu số 01 · Ký hiệu C26',
+            rows: [
+              ['Tiền hàng', '555.556'],
+              ['Thuế GTGT 8%', '44.444'],
+            ],
+            total: '600.000',
+          }),
+          'rc-mart': receipt({
+            head: true,
+            shop: 'SIÊU THỊ GẦN NHÀ',
+            sub: '26/11/2026 18:10',
+            rows: [
+              ['Sữa tươi 1L x2', '64.000'],
+              ['Trứng gà x10', '38.000'],
+              ['Rau cải', '18.000'],
+              ['Táo', '72.000'],
+            ],
+          }),
+          'rc-mart2': receipt({
+            rows: [
+              ['Gạo 5kg', '135.000'],
+              ['Dầu ăn', '58.000'],
+              ['Nước giặt', '115.000'],
+            ],
+            total: '500.000',
+          }),
+          transfer: bank({
+            color: '#1f6f5c',
+            amount: '600.000 VND',
+            to: 'LAU PHAN',
+            time: '19:42 27/11/2026',
+            note: 'Tien lau ban 12',
+            code: 'FT26331·0042',
+          }),
+          transfer2: bank({
+            color: '#3b4a8a',
+            amount: '500.000 VND',
+            to: 'SIEU THI GAN NHA',
+            time: '18:12 26/11/2026',
+            note: 'Thanh toan don hang',
+            code: 'FT26330·7781',
+          }),
+          parking:
+            '<div class="pic ticketpic"><div class="pc"><b>VÉ GỬI XE</b><span>Tòa A · Hầm B1</span><span class="big">5.000₫</span><span>№ 0731 · 27/11</span></div></div>',
+        }
+        var AR = {
+          coffee: 0.75,
+          food: 0.75,
+          bag: 0.75,
+          street: 0.75,
+          'rc-cafe': 0.6,
+          rc1: 0.6,
+          rc2: 0.6,
+          rc3: 0.6,
+          invoice: 0.72,
+          'rc-mart': 0.6,
+          'rc-mart2': 0.6,
+          transfer: 0.5625,
+          transfer2: 0.5625,
+          parking: 1.25,
+        }
+        function pic(key) {
+          return PIC[key] || ''
+        }
+
+        // ---------- Data: what the server would return (proposal) ----------
+        var KIND = { photo: 'Ảnh', receipt: 'Hóa đơn', transfer: 'Chuyển khoản', other: 'Khác' }
+        var DEFAULT_STYLE = {
+          photo: 'polaroid',
+          other: 'polaroid',
+          receipt: 'torn',
+          transfer: 'stamp',
+        }
+        var STYLE_LABEL = {
+          polaroid: 'Polaroid',
+          torn: 'Biên lai xé',
+          card: 'Thẻ bo góc',
+          stamp: 'Tem thư',
+          ticket: 'Cuống vé',
+        }
+        var STYLE_DESC = {
+          polaroid:
+            'Viền trắng, đáy dày, băng dính washi màu san hô nhạt. Hợp ảnh khoảnh khắc phụ.',
+          torn: 'Giấy biên lai, mép dưới xé răng cưa. Nhóm hóa đơn dài dùng bản cao hơn có nhãn số đoạn.',
+          card: 'Thẻ bo góc có bóng, tỉ lệ 9:16 như màn hình điện thoại thu nhỏ.',
+          stamp:
+            'Tem thư răng cưa với con dấu “Đã chuyển” chỉ đè lên viền tem, không che nội dung.',
+          ticket: 'Cuống vé với hai khuyết và đường đục lỗ, cùng ngôn ngữ vé của chia bill.',
+        }
+        var CAT = {
+          food: ['Ăn uống', '#F8D9C8'],
+          cafe: ['Cà phê', '#F3E6B8'],
+          shop: ['Mua sắm', '#DAD3EE'],
+          move: ['Đi lại', '#CFE0C8'],
+        }
+        var G = {
+          one: {
+            title: 'Cà phê sáng',
+            amount: '45.000₫',
+            cat: 'cafe',
+            main: 'coffee',
+            att: [{ id: 'a1', img: 'rc-cafe', kind: 'receipt' }],
+          },
+          lau: {
+            title: 'Lẩu Phan cuối tuần',
+            amount: '600.000₫',
+            cat: 'food',
+            main: 'food',
+            att: [
+              { id: 'a2', kind: 'receipt', segs: ['rc1', 'rc2', 'rc3'] },
+              { id: 'a3', img: 'transfer', kind: 'transfer' },
+              { id: 'a4', img: 'invoice', kind: 'receipt' },
+            ],
+          },
+          mart: {
+            title: 'Đi chợ cuối tháng',
+            amount: '500.000₫',
+            cat: 'shop',
+            main: 'bag',
+            att: [
+              { id: 'a5', img: 'rc-mart', kind: 'receipt', state: 'progress' },
+              { id: 'a6', img: 'rc-mart2', kind: 'receipt', state: 'error' },
+              { id: 'a7', img: 'transfer2', kind: 'transfer' },
+              { id: 'a8', img: 'invoice', kind: 'receipt' },
+              { id: 'a9', img: 'coffee', kind: 'other' },
+            ],
+          },
+          share: {
+            title: '',
+            amount: '600.000₫',
+            cat: 'food',
+            main: null,
+            att: [{ id: 'b1', img: 'transfer', kind: 'transfer' }],
+          },
+          slow: {
+            title: 'Gửi xe Tòa A',
+            amount: '5.000₫',
+            cat: 'move',
+            main: 'street',
+            att: [
+              { id: 'b2', img: 'parking', kind: 'other', style: 'ticket', state: 'loading' },
+              { id: 'b3', img: 'invoice', kind: 'receipt', state: 'broken' },
+            ],
+          },
+          plain: { title: 'Bánh mì', amount: '25.000₫', cat: 'food', main: 'coffee', att: [] },
+          draft: { title: '', amount: '', cat: 'food', main: 'food', att: [] },
+        }
+        var sampleFor = {
+          polaroid: { img: 'coffee', kind: 'other' },
+          torn: { img: 'rc-cafe', kind: 'receipt' },
+          card: { img: 'transfer2', kind: 'transfer', style: 'card' },
+          stamp: { img: 'transfer', kind: 'transfer' },
+          ticket: { img: 'parking', kind: 'other', style: 'ticket' },
+        }
+        Object.keys(STYLE_LABEL).forEach(function (s) {
+          var a = sampleFor[s]
+          G['st-' + s] = {
+            title: 'Lẩu Phan cuối tuần',
+            amount: '600.000₫',
+            cat: 'food',
+            main: 'food',
+            att: [
+              {
+                id: 'st' + s,
+                img: a.img,
+                kind: a.kind,
+                style: a.style || (DEFAULT_STYLE[a.kind] === s ? null : s),
+              },
+            ],
+          }
+        })
+        G['stt-progress'] = {
+          title: 'Đang tải lên',
+          amount: '45.000₫',
+          cat: 'cafe',
+          main: 'coffee',
+          att: [{ id: 's1', img: 'rc-cafe', kind: 'receipt', state: 'progress' }],
+        }
+        G['stt-error'] = {
+          title: 'Tải lên lỗi',
+          amount: '45.000₫',
+          cat: 'cafe',
+          main: 'coffee',
+          att: [{ id: 's2', img: 'rc-cafe', kind: 'receipt', state: 'error' }],
+        }
+        G['stt-loading'] = {
+          title: 'Đang tải ảnh đã lưu',
+          amount: '45.000₫',
+          cat: 'cafe',
+          main: 'coffee',
+          att: [{ id: 's3', img: 'rc-cafe', kind: 'receipt', state: 'loading' }],
+        }
+        G['stt-broken'] = {
+          title: 'Không tải được',
+          amount: '45.000₫',
+          cat: 'cafe',
+          main: 'coffee',
+          att: [{ id: 's4', img: 'rc-cafe', kind: 'receipt', state: 'broken' }],
+        }
+        G['stt-group'] = {
+          title: 'Hóa đơn dài',
+          amount: '600.000₫',
+          cat: 'food',
+          main: 'food',
+          att: [{ id: 's5', kind: 'receipt', segs: ['rc1', 'rc2', 'rc3'] }],
+        }
+        G['stt-more'] = G.mart
+
+        function unitCount(g) {
+          return g.att.reduce(function (n, u) {
+            return n + (u.segs ? u.segs.length : 1)
+          }, 0)
+        }
+        function styleOf(u) {
+          return u.style || DEFAULT_STYLE[u.kind]
+        }
+        function unitLabel(u) {
+          return u.segs ? 'Hóa đơn dài, ' + u.segs.length + ' đoạn' : KIND[u.kind]
+        }
+
+        // ---------- Layout (mirrors features/expense/sticker-layout.ts in the design) ----------
+        var SLOTS = [
+          { x: 0.77, y: 0.17, r: 6 },
+          { x: 0.23, y: 0.21, r: -5 },
+          { x: 0.79, y: 0.44, r: -3 },
+        ]
+        function jitter(id) {
+          var h = 0
+          for (var i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) | 0
+          return ((Math.abs(h) % 41) - 20) / 10 // -2.0 .. +2.0 degrees, stable per image
+        }
+
+        function stickerHTML(u, o) {
+          var style = styleOf(u)
+          var cls =
+            'stk s-' +
+            style +
+            (u.segs ? ' group' : '') +
+            (u.state ? ' st-' + u.state : '') +
+            (o.extra || '')
+          var key = u.segs ? u.segs[0] : u.img
+          var inner = '<span class="img">' + pic(key) + '</span>'
+          if (style === 'polaroid') inner = '<span class="tape"></span>' + inner
+          if (style === 'stamp') inner += '<span class="pm">ĐÃ<br>CHUYỂN</span>'
+          if (style === 'ticket') inner += '<span class="stub">№ 07</span>'
+          var badges = ''
+          if (u.segs) badges += '<span class="bdg seg">' + u.segs.length + ' đoạn</span>'
+          if (u.state === 'error') badges += '<span class="bdg err">!</span>'
+          if (u.state === 'progress')
+            badges += '<span class="bdg prog" style="--p:62%"><i></i></span>'
+          var stateText =
+            {
+              error: ', tải lên lỗi',
+              progress: ', đang tải lên',
+              loading: ', đang tải',
+              broken: ', không tải được ảnh',
+            }[u.state] || ''
+          var label =
+            'Ảnh đính kèm ' +
+            o.n +
+            ' trên ' +
+            o.total +
+            ': ' +
+            unitLabel(u) +
+            stateText +
+            '. Mở toàn màn hình'
+          var a11y = o.inert ? ' tabindex="-1" aria-hidden="true"' : ' aria-label="' + label + '"'
+          // Previews inside other controls (style swatches) must not nest buttons.
+          var tag = o.preview ? 'span' : 'button'
+          return (
+            '<' +
+            tag +
+            (o.preview ? '' : ' type="button"') +
+            ' class="' +
+            cls +
+            '" data-open="' +
+            o.g +
+            ':' +
+            o.page +
+            '"' +
+            a11y +
+            ' style="--x:' +
+            o.x +
+            ';--y:' +
+            o.y +
+            ';--r:' +
+            o.r.toFixed(1) +
+            'deg;--w:' +
+            o.w +
+            '">' +
+            '<span class="frame">' +
+            inner +
+            '</span>' +
+            badges +
+            '</' +
+            tag +
+            '>'
+          )
+        }
+        function moreHTML(hidden, o) {
+          var first = hidden[0]
+          var key = first.segs ? first.segs[0] : first.img
+          var label = 'Thêm ' + hidden.length + ' ảnh đính kèm. Mở trình xem'
+          var a11y = o.inert ? ' tabindex="-1" aria-hidden="true"' : ' aria-label="' + label + '"'
+          return (
+            '<button type="button" class="stk more" data-open="' +
+            o.g +
+            ':' +
+            o.page +
+            '"' +
+            a11y +
+            ' style="--x:' +
+            o.x +
+            ';--y:' +
+            o.y +
+            ';--r:' +
+            o.r.toFixed(1) +
+            'deg;--w:' +
+            o.w +
+            '">' +
+            '<span class="back b1"></span><span class="back b2"></span>' +
+            '<span class="frame"><span class="img">' +
+            pic(key) +
+            '</span></span>' +
+            '<span class="more-n">+' +
+            hidden.length +
+            '</span></button>'
+          )
+        }
+
+        function renderPhoto(ph, opts) {
+          opts = opts || {}
+          var gk = ph.dataset.g
+          var g = G[gk]
+          var max = +(ph.dataset.max || 3)
+          var w = +(ph.dataset.w || 0.26)
+          var journal = ph.dataset.journal === '1'
+          var sel = ph.dataset.sel != null ? +ph.dataset.sel : -1
+          var html = g.main
+            ? '<div class="img main">' + pic(g.main) + '</div>'
+            : '<div class="img main paper"></div>'
+          var units = g.att
+          var over = units.length > max
+          var vis = over ? units.slice(0, max - 1) : units
+          var base = g.main ? 1 : 0
+          vis.forEach(function (u, i) {
+            var x, y, r, ww
+            if (!g.main && i === 0) {
+              x = 0.5
+              y = 0.36
+              r = -4
+              ww = Math.min(0.5, w * 1.9)
+            } else {
+              var s = SLOTS[g.main ? i : i - 1]
+              x = s.x
+              y = s.y
+              r = s.r
+              ww = w
+            }
+            if (u.placement) {
+              x = u.placement.x
+              y = u.placement.y
+              r = u.placement.rotation
+              ww = w * u.placement.scale
+            }
+            var extra = (i === sel ? ' sel' : '') + (opts.slap === u.id ? ' slap' : '')
+            html += stickerHTML(u, {
+              g: gk,
+              page: base + i,
+              n: i + 1,
+              total: units.length,
+              x: x,
+              y: y,
+              r: r + jitter(u.id),
+              w: ww,
+              inert: journal,
+              extra: extra,
+            })
+          })
+          if (over) {
+            var s = SLOTS[max - 1]
+            html += moreHTML(units.slice(max - 1), {
+              g: gk,
+              page: base + max - 1,
+              x: s.x,
+              y: s.y,
+              r: s.r,
+              w: w,
+              inert: journal,
+            })
+          }
+          var cat = CAT[g.cat]
+          html +=
+            '<div class="ov"><div class="ovc"><span class="fld ovt' +
+            (g.title ? '' : ' empty') +
+            '">' +
+            (g.title || 'Thêm tiêu đề') +
+            '</span>' +
+            '<div class="ovrow"><span class="fld ova amt' +
+            (g.amount ? '' : ' empty') +
+            '">' +
+            (g.amount || '0₫') +
+            '</span>' +
+            '<span class="fld ovcat"><i style="background:' +
+            cat[1] +
+            '"></i>' +
+            cat[0] +
+            '</span></div></div></div>' +
+            '<div class="safe"></div><div class="nogo"></div>'
+          ph.innerHTML = html
+          var count = unitCount(g)
+          ph.setAttribute('role', 'group')
+          ph.setAttribute(
+            'aria-label',
+            (g.title || 'Khoản chi mới') +
+              ', ' +
+              (g.amount || 'chưa nhập số tiền') +
+              (g.main ? '' : ', nền giấy') +
+              (count ? ', kèm ' + count + ' ảnh' : ''),
+          )
+          requestAnimationFrame(function () {
+            clampAll(ph)
+          })
+        }
+
+        // Keep sticker centres inside the safe zone: 4% from the edges, above the text overlay.
+        function zoneOf(ph) {
+          var H = ph.clientHeight
+          var W = ph.clientWidth
+          var ovc = ph.querySelector('.ovc')
+          var ov = ph.querySelector('.ov')
+          var limit = ov && ovc ? ov.offsetTop + ovc.offsetTop - 8 : H
+          return { W: W, H: H, top: 0.04 * H, bottom: limit, left: 0.04 * W, right: 0.96 * W }
+        }
+        function clampCenter(ph, el, x, y) {
+          var z = zoneOf(ph)
+          // Rotated bounding box from layout sizes, so entrance animations do not skew the result.
+          var a = (Math.abs(parseFloat(el.style.getPropertyValue('--r')) || 0) * Math.PI) / 180
+          if (document.documentElement.classList.contains('no-tilt')) a = 0
+          var ew = el.offsetWidth
+          var eh = el.offsetHeight
+          var hw = (ew * Math.cos(a) + eh * Math.sin(a)) / 2
+          var hh = (ew * Math.sin(a) + eh * Math.cos(a)) / 2
+          var cx = Math.min(Math.max(x * z.W, z.left + hw), z.right - hw)
+          var cy = Math.min(Math.max(y * z.H, z.top + hh), Math.max(z.bottom - hh, z.top + hh))
+          return { x: cx / z.W, y: cy / z.H }
+        }
+        function clampAll(ph) {
+          var z = zoneOf(ph)
+          var safe = ph.querySelector('.safe')
+          var nogo = ph.querySelector('.nogo')
+          if (safe) {
+            safe.style.top = z.top + 'px'
+            safe.style.height = Math.max(0, z.bottom - z.top) + 'px'
+          }
+          if (nogo) nogo.style.top = z.bottom + 'px'
+          ph.querySelectorAll('.stk').forEach(function (el) {
+            var x = parseFloat(el.style.getPropertyValue('--x'))
+            var y = parseFloat(el.style.getPropertyValue('--y'))
+            var c = clampCenter(ph, el, x, y)
+            el.style.setProperty('--x', c.x.toFixed(3))
+            el.style.setProperty('--y', c.y.toFixed(3))
+          })
+        }
+        function renderAll(gk) {
+          document.querySelectorAll('.ph[data-g]').forEach(function (ph) {
+            if (!gk || ph.dataset.g === gk) renderPhoto(ph)
+          })
+          document.querySelectorAll('[data-tray]').forEach(function (t) {
+            if (!gk || t.dataset.tray === gk) renderTray(t, G[t.dataset.tray])
+          })
+          document.querySelectorAll('[data-minis]').forEach(function (m) {
+            var g = G[m.dataset.minis]
+            m.innerHTML = g.att
+              .slice(0, 3)
+              .map(function (u) {
+                return '<span class="tt">' + pic(u.segs ? u.segs[0] : u.img) + '</span>'
+              })
+              .join('')
+          })
+        }
+
+        // ---------- Review tray ----------
+        function renderTray(el, g, addable) {
+          var h = ''
+          if (g.main)
+            h +=
+              '<span class="tt" title="Ảnh chính">' +
+              pic(g.main) +
+              '<span class="tag">Chính</span></span>'
+          g.att.forEach(function (u, i) {
+            var key = u.segs ? u.segs[0] : u.img
+            var tag = u.segs ? '<span class="tag">' + u.segs.length + ' đoạn</span>' : ''
+            if (u.state === 'error') tag = '<span class="tag err">Lỗi</span>'
+            var ring =
+              u.state === 'progress' ? '<span class="ring"><i style="--p:62%"></i></span>' : ''
+            h +=
+              '<span class="tt" title="Ảnh ' +
+              (i + 2) +
+              ': ' +
+              unitLabel(u) +
+              '">' +
+              pic(key) +
+              ring +
+              tag +
+              '</span>'
+          })
+          var full = unitCount(g) >= 5
+          h +=
+            '<button type="button" class="tt add"' +
+            (addable ? ' id="draft-add"' : ' tabindex="-1"') +
+            (full ? ' disabled' : '') +
+            ' aria-label="' +
+            (full
+              ? 'Đã đủ 5 ảnh đính kèm'
+              : 'Thêm ảnh đính kèm, còn ' + (5 - unitCount(g)) + ' chỗ') +
+            '">' +
+            (full ? '<span style="font-size:10.5px;font-weight:700">5/5</span>' : '＋') +
+            '</button>'
+          if (g.att.length < 3)
+            h +=
+              '<span class="addlbl">' +
+              (g.att.length ? 'Còn ' + (5 - unitCount(g)) + '<br>chỗ' : 'Thêm<br>ảnh') +
+              '</span>'
+          el.innerHTML = h
+        }
+
+        // ---------- Style and state galleries ----------
+        var stylesEl = document.getElementById('styles')
+        Object.keys(STYLE_LABEL).forEach(function (s) {
+          var kinds = Object.keys(DEFAULT_STYLE).filter(function (k) {
+            return DEFAULT_STYLE[k] === s
+          })
+          var def = kinds.length
+            ? 'Mặc định cho: ' +
+              kinds
+                .map(function (k) {
+                  return KIND[k].toLowerCase()
+                })
+                .join(', ')
+            : 'Chọn tay (vé xe, vé gửi xe…)'
+          var card = document.createElement('div')
+          card.className = 'style-card'
+          card.innerHTML =
+            '<div class="ph" data-g="st-' +
+            s +
+            '" data-max="3" data-w="0.32"></div><h3>' +
+            STYLE_LABEL[s] +
+            ' <code style="font-weight:400">' +
+            s +
+            '</code></h3><span class="def">' +
+            def +
+            '</span><p>' +
+            STYLE_DESC[s] +
+            '</p>'
+          stylesEl.appendChild(card)
+        })
+        var statesEl = document.getElementById('states')
+        ;[
+          ['stt-progress', 'Đang tải lên: vòng tiến độ, vẫn lưu được.'],
+          ['stt-error', 'Tải lên lỗi: dấu “!” và nhãn “Lỗi” trong khay.'],
+          ['stt-loading', 'Đang tải ảnh đã lưu: khung đúng kiểu, nhấp nháy nhẹ.'],
+          ['stt-broken', 'Không tải được: icon ảnh hỏng, vẫn mở trình xem để thử lại.'],
+          ['stt-group', 'Hóa đơn dài: một sticker cao, nhãn số đoạn.'],
+          ['stt-more', 'Vượt số ô: chồng thẻ +N, chạm mở ảnh ẩn đầu tiên.'],
+        ].forEach(function (s) {
+          var f = document.createElement('figure')
+          f.innerHTML =
+            '<div class="ph" data-g="' +
+            s[0] +
+            '" data-max="3" data-w="0.3"></div><figcaption>' +
+            s[1] +
+            '</figcaption>'
+          statesEl.appendChild(f)
+        })
+
+        // ---------- Viewer ----------
+        function pagesOf(g) {
+          var p = []
+          if (g.main) p.push({ key: g.main, label: 'Ảnh chính' })
+          g.att.forEach(function (u) {
+            p.push(
+              u.segs
+                ? { segs: u.segs, label: 'Hóa đơn dài · ' + u.segs.length + ' đoạn' }
+                : { key: u.img, label: KIND[u.kind], state: u.state },
+            )
+          })
+          return p
+        }
+        function frameHTML(key) {
+          return '<div class="vframe" style="--ar:' + (AR[key] || 0.75) + '">' + pic(key) + '</div>'
+        }
+        function createViewer(root, onClose) {
+          var state = { g: null, i: 0, pages: [] }
+          root.innerHTML =
+            '<div class="vw"><div class="vw-top"><button type="button" class="vw-btn vw-close">' +
+            (onClose ? 'Đóng' : '‹ Chi tiết') +
+            '</button>' +
+            '<span class="vw-count" aria-live="polite"></span><span style="min-width:44px"></span></div>' +
+            '<div class="vw-stage"><div class="vw-track"></div>' +
+            '<button type="button" class="vw-nav prev" aria-label="Ảnh trước">‹</button><button type="button" class="vw-nav next" aria-label="Ảnh sau">›</button></div>' +
+            '<div class="vw-thumbs" role="group" aria-label="Chọn ảnh"></div></div>'
+          var track = root.querySelector('.vw-track')
+          var count = root.querySelector('.vw-count')
+          var thumbs = root.querySelector('.vw-thumbs')
+          var prev = root.querySelector('.prev')
+          var next = root.querySelector('.next')
+          var stage = root.querySelector('.vw-stage')
+          function go(i) {
+            state.i = Math.max(0, Math.min(state.pages.length - 1, i))
+            track.style.transform = 'translateX(' + -state.i * 100 + '%)'
+            count.textContent =
+              state.i + 1 + '/' + state.pages.length + ' · ' + state.pages[state.i].label
+            prev.disabled = state.i === 0
+            next.disabled = state.i === state.pages.length - 1
+            thumbs.querySelectorAll('button').forEach(function (b, j) {
+              b.setAttribute('aria-current', j === state.i ? 'true' : 'false')
+            })
+          }
+          function open(gk, i) {
+            state.g = G[gk]
+            state.pages = pagesOf(state.g)
+            track.innerHTML = state.pages
+              .map(function (p) {
+                if (p.segs)
+                  return (
+                    '<div class="vw-page"><div class="vw-scroll" tabindex="0" aria-label="Hóa đơn dài, cuộn dọc">' +
+                    p.segs
+                      .map(function (k, j) {
+                        return (
+                          (j ? '<div class="cut"><span>đoạn ' + (j + 1) + '</span></div>' : '') +
+                          frameHTML(k)
+                        )
+                      })
+                      .join('') +
+                    '</div></div>'
+                  )
+                if (p.state === 'broken')
+                  return '<div class="vw-page"><div class="vw-err"><span>Không tải được ảnh này</span><button type="button" class="vw-btn">Tải lại</button></div></div>'
+                return '<div class="vw-page">' + frameHTML(p.key) + '</div>'
+              })
+              .join('')
+            thumbs.innerHTML = state.pages
+              .map(function (p, j) {
+                return (
+                  '<button type="button" aria-label="Ảnh ' +
+                  (j + 1) +
+                  ': ' +
+                  p.label +
+                  '" data-j="' +
+                  j +
+                  '">' +
+                  pic(p.segs ? p.segs[0] : p.key) +
+                  '</button>'
+                )
+              })
+              .join('')
+            go(i || 0)
+          }
+          prev.addEventListener('click', function () {
+            go(state.i - 1)
+          })
+          next.addEventListener('click', function () {
+            go(state.i + 1)
+          })
+          thumbs.addEventListener('click', function (e) {
+            var b = e.target.closest('button')
+            if (b) go(+b.dataset.j)
+          })
+          root.querySelector('.vw-close').addEventListener('click', function () {
+            if (onClose) onClose()
+          })
+          var sx = null
+          var sy = null
+          stage.addEventListener('pointerdown', function (e) {
+            sx = e.clientX
+            sy = e.clientY
+          })
+          stage.addEventListener('pointerup', function (e) {
+            if (sx == null) return
+            var dx = e.clientX - sx
+            var dy = e.clientY - sy
+            sx = null
+            if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) go(state.i + (dx < 0 ? 1 : -1))
+            else if (
+              onClose &&
+              dy > 90 &&
+              Math.abs(dy) > Math.abs(dx) &&
+              !e.target.closest('.vw-scroll')
+            )
+              onClose()
+          })
+          return { open: open, go: go, state: state, root: root }
+        }
+
+        var modal = document.getElementById('vw-modal')
+        var opener = null
+        function closeModal() {
+          modal.hidden = true
+          if (opener) opener.focus()
+        }
+        var modalViewer = createViewer(document.getElementById('vw-modal-phone'), closeModal)
+        function openModal(gk, i, from) {
+          opener = from || null
+          modalViewer.open(gk, i)
+          modal.hidden = false
+          modal.querySelector('.vw-close').focus()
+        }
+        modal.addEventListener('click', function (e) {
+          if (e.target === modal) closeModal()
+        })
+        document.addEventListener('keydown', function (e) {
+          if (modal.hidden) return
+          if (e.key === 'Escape') closeModal()
+          else if (e.key === 'ArrowRight') modalViewer.go(modalViewer.state.i + 1)
+          else if (e.key === 'ArrowLeft') modalViewer.go(modalViewer.state.i - 1)
+          else if (e.key === 'Tab') {
+            var f = modal.querySelectorAll('button:not(:disabled), [tabindex="0"]')
+            var first = f[0]
+            var last = f[f.length - 1]
+            if (e.shiftKey && document.activeElement === first) {
+              e.preventDefault()
+              last.focus()
+            } else if (!e.shiftKey && document.activeElement === last) {
+              e.preventDefault()
+              first.focus()
+            }
+          }
+        })
+        var inlineViewer = createViewer(document.getElementById('p-viewer'), null)
+
+        document.addEventListener('click', function (e) {
+          var el = e.target.closest('[data-open], [data-viewer]')
+          if (!el || el.closest('#pg') || el.closest('.sw')) return
+          var v = (el.dataset.open || el.dataset.viewer).split(':')
+          openModal(v[0], +v[1], el)
+        })
+
+        // ---------- Screen 3: add photos ----------
+        var draftSheet = document.getElementById('draft-sheet')
+        var draftTray = document.getElementById('draft-tray')
+        var seq = 0
+        function renderDraft(slapId) {
+          renderPhoto(document.querySelector('.ph[data-g="draft"]'), { slap: slapId })
+          renderTray(draftTray, G.draft, true)
+          document.getElementById('draft-hint').hidden = G.draft.att.length > 0
+          var add = document.getElementById('draft-add')
+          add.addEventListener('click', function () {
+            draftSheet.hidden = false
+            var longBtn = draftSheet.querySelector('[data-add="long"]')
+            longBtn.disabled = unitCount(G.draft) > 2
+            longBtn.textContent = longBtn.disabled
+              ? 'Hóa đơn dài cần 3 chỗ'
+              : 'Chụp hóa đơn dài (3 đoạn)'
+            draftSheet.querySelector('[data-add="camera"]').focus()
+          })
+        }
+        draftSheet.addEventListener('click', function (e) {
+          var b = e.target.closest('[data-add]')
+          if (!b && !e.target.classList.contains('dim')) return
+          draftSheet.hidden = true
+          var kind = b ? b.dataset.add : 'cancel'
+          if (kind === 'cancel') return document.getElementById('draft-add').focus()
+          var u = { id: 'd' + ++seq }
+          if (kind === 'camera') {
+            u.img = seq % 2 ? 'rc-cafe' : 'invoice'
+            u.kind = 'receipt'
+          } else if (kind === 'library') {
+            u.img = 'transfer'
+            u.kind = 'transfer'
+          } else {
+            u.kind = 'receipt'
+            u.segs = ['rc1', 'rc2', 'rc3']
+          }
+          G.draft.att.push(u)
+          if (!G.draft.amount && (u.kind === 'transfer' || u.segs)) G.draft.amount = '600.000₫'
+          renderDraft(u.id)
+          var add = document.getElementById('draft-add')
+          document.getElementById('draft-status').textContent =
+            'Đã thêm ảnh đính kèm, ' +
+            unitCount(G.draft) +
+            ' trên 5' +
+            (add.disabled ? '. Đã đủ ảnh' : '')
+          if (!add.disabled) add.focus()
+        })
+        document.getElementById('draft-reset').addEventListener('click', function () {
+          G.draft.att = []
+          G.draft.amount = ''
+          renderDraft()
+        })
+
+        // ---------- Screen 7: sheet ----------
+        var selected = G.lau.att[1]
+        var kindEl = document.getElementById('sheet-kind')
+        var stylesPick = document.getElementById('sheet-styles')
+        function renderSheet() {
+          kindEl.innerHTML = ['receipt', 'transfer', 'other']
+            .map(function (k) {
+              return (
+                '<button type="button" role="radio" aria-checked="' +
+                (selected.kind === k) +
+                '" data-kind="' +
+                k +
+                '">' +
+                KIND[k] +
+                '</button>'
+              )
+            })
+            .join('')
+          document.getElementById('sheet-kind-label').textContent = KIND[selected.kind]
+          stylesPick.innerHTML = Object.keys(STYLE_LABEL)
+            .map(function (s) {
+              var u = { id: 'sw' + s, img: selected.img, kind: selected.kind, style: s }
+              var isDefault = DEFAULT_STYLE[selected.kind] === s
+              return (
+                '<button type="button" class="sw" role="radio" aria-checked="' +
+                (styleOf(selected) === s) +
+                '" data-style="' +
+                s +
+                '" aria-label="' +
+                STYLE_LABEL[s] +
+                (isDefault ? ', mặc định' : '') +
+                '">' +
+                '<span class="box">' +
+                stickerHTML(u, {
+                  g: 'lau',
+                  page: 2,
+                  n: 2,
+                  total: 3,
+                  x: 0.5,
+                  y: 0.52,
+                  r: 0,
+                  w: s === 'ticket' ? 0.86 : 0.6,
+                  inert: true,
+                  preview: true,
+                }) +
+                '</span>' +
+                '<span>' +
+                STYLE_LABEL[s] +
+                (isDefault ? '<span class="dflt">mặc định</span>' : '') +
+                '</span></button>'
+              )
+            })
+            .join('')
+        }
+        kindEl.addEventListener('click', function (e) {
+          var b = e.target.closest('[data-kind]')
+          if (!b) return
+          selected.kind = b.dataset.kind
+          renderSheet()
+          renderAll('lau')
+          kindEl.querySelector('[data-kind="' + selected.kind + '"]').focus()
+        })
+        stylesPick.addEventListener('click', function (e) {
+          var b = e.target.closest('[data-style]')
+          if (!b) return
+          var s = b.dataset.style
+          selected.style = DEFAULT_STYLE[selected.kind] === s ? null : s
+          renderSheet()
+          renderAll('lau')
+          stylesPick.querySelector('[data-style="' + s + '"]').focus()
+        })
+
+        // ---------- Playground ----------
+        var pg = document.getElementById('pg')
+        var pgOut = document.getElementById('pg-out')
+        var P = null // null = automatic (slot 1)
+        G.pg = { title: 'Cà phê sáng', amount: '45.000₫', cat: 'cafe', main: 'coffee', att: [] }
+        function pgRender() {
+          var two = document.getElementById('pg-two').checked
+          G.pg.title = two ? 'Cà phê sáng với cả nhóm trước giờ họp đầu tuần' : 'Cà phê sáng'
+          var s = SLOTS[0]
+          var cur = P || { x: s.x, y: s.y, scale: 1, rotation: s.r }
+          var u = { id: 'pg1', img: 'rc-cafe', kind: 'receipt' }
+          pg.innerHTML =
+            '<div class="img main">' +
+            pic('coffee') +
+            '</div>' +
+            stickerHTML(u, {
+              g: 'one',
+              page: 1,
+              n: 1,
+              total: 1,
+              x: cur.x,
+              y: cur.y,
+              r: cur.rotation,
+              w: 0.26 * cur.scale,
+              extra: '',
+            }) +
+            '<div class="ov"><div class="ovc"><span class="fld ovt">' +
+            G.pg.title +
+            '</span><div class="ovrow"><span class="fld ova amt">45.000₫</span><span class="fld ovcat"><i style="background:#F3E6B8"></i>Cà phê</span></div></div></div>' +
+            '<div class="safe"></div><div class="nogo"></div>'
+          var el = pg.querySelector('.stk')
+          el.removeAttribute('data-open')
+          el.setAttribute(
+            'aria-label',
+            'Sticker hóa đơn, chế độ sắp xếp. Dùng phím mũi tên để di chuyển',
+          )
+          requestAnimationFrame(function () {
+            clampAll(pg)
+            var c = {
+              x: +parseFloat(el.style.getPropertyValue('--x')).toFixed(3),
+              y: +parseFloat(el.style.getPropertyValue('--y')).toFixed(3),
+            }
+            if (P) {
+              P.x = c.x
+              P.y = c.y
+            }
+            pgOut.textContent =
+              'placement = ' +
+              (P
+                ? JSON.stringify({
+                    x: P.x,
+                    y: P.y,
+                    scale: +P.scale.toFixed(2),
+                    rotation: P.rotation,
+                  })
+                : 'null') +
+              '\n// đang vẽ tại x=' +
+              c.x +
+              ', y=' +
+              c.y
+            bindDrag(el)
+          })
+        }
+        function ensureP() {
+          if (!P) P = { x: SLOTS[0].x, y: SLOTS[0].y, scale: 1, rotation: SLOTS[0].r }
+        }
+        function bindDrag(el) {
+          el.addEventListener('pointerdown', function (e) {
+            e.preventDefault()
+            el.setPointerCapture(e.pointerId)
+            ensureP()
+            var r = pg.getBoundingClientRect()
+            function move(ev) {
+              var c = clampCenter(
+                pg,
+                el,
+                (ev.clientX - r.left) / r.width,
+                (ev.clientY - r.top) / r.height,
+              )
+              P.x = +c.x.toFixed(3)
+              P.y = +c.y.toFixed(3)
+              el.style.setProperty('--x', P.x)
+              el.style.setProperty('--y', P.y)
+              pgOut.textContent =
+                'placement = ' +
+                JSON.stringify({ x: P.x, y: P.y, scale: +P.scale.toFixed(2), rotation: P.rotation })
+            }
+            function up() {
+              el.removeEventListener('pointermove', move)
+              el.removeEventListener('pointerup', up)
+              // Snap to the automatic slot when released close to it.
+              if (Math.hypot(P.x - SLOTS[0].x, P.y - SLOTS[0].y) < 0.06) P = null
+              pgRender()
+              pg.querySelector('.stk').focus()
+            }
+            el.addEventListener('pointermove', move)
+            el.addEventListener('pointerup', up)
+          })
+          el.addEventListener('keydown', function (e) {
+            var map = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }
+            if (map[e.key]) {
+              e.preventDefault()
+              pgAct(map[e.key])
+              pg.querySelector('.stk').focus()
+            }
+          })
+        }
+        function pgAct(a) {
+          if (a === 'auto') P = null
+          else {
+            ensureP()
+            if (a === 'up') P.y -= 0.04
+            if (a === 'down') P.y += 0.04
+            if (a === 'left') P.x -= 0.04
+            if (a === 'right') P.x += 0.04
+            if (a === 'bigger') P.scale = Math.min(1.4, P.scale + 0.1)
+            if (a === 'smaller') P.scale = Math.max(0.7, P.scale - 0.1)
+            if (a === 'rotl') P.rotation = Math.max(-15, P.rotation - 3)
+            if (a === 'rotr') P.rotation = Math.min(15, P.rotation + 3)
+          }
+          pgRender()
+        }
+        document.querySelectorAll('[data-pg]').forEach(function (b) {
+          b.addEventListener('click', function () {
+            pgAct(b.dataset.pg)
+          })
+        })
+        document.getElementById('pg-two').addEventListener('change', pgRender)
+
+        // ---------- Static pictures in camera frames ----------
+        document.querySelectorAll('[data-pic]').forEach(function (el) {
+          var tmp = document.createElement('div')
+          tmp.innerHTML = pic(el.dataset.pic)
+          var p = tmp.firstChild
+          if (el.classList.contains('pic')) el.innerHTML = p.innerHTML
+          else el.replaceWith(p)
+        })
+
+        // ---------- Toolbar ----------
+        var root = document.documentElement
+        function sync() {
+          root.classList.toggle('no-tilt', !document.getElementById('opt-tilt').checked)
+          root.classList.toggle('show-safe', document.getElementById('opt-safe').checked)
+          root.classList.toggle('rm', document.getElementById('opt-rm').checked)
+        }
+        if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+          document.getElementById('opt-rm').checked = true
+        ;['opt-tilt', 'opt-safe', 'opt-rm'].forEach(function (id) {
+          document.getElementById(id).addEventListener('change', function () {
+            sync()
+            if (id === 'opt-tilt') renderAll()
+          })
+        })
+        sync()
+
+        renderAll()
+        renderDraft()
+        renderSheet()
+        inlineViewer.open('lau', 1)
+        pgRender()
+        var t = null
+        window.addEventListener('resize', function () {
+          clearTimeout(t)
+          t = setTimeout(function () {
+            renderAll()
+            renderDraft()
+            pgRender()
+          }, 150)
+        })
+      })()
+    </script>
+  </body>
+</html>

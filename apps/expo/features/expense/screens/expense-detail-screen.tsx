@@ -6,7 +6,6 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { AuthenticatedImage } from '@/features/api/authenticated-image'
 import { apiRequest } from '@/features/api/client'
-import { formatMoney } from '@/features/api/format'
 import type { Category, Expense } from '@/features/api/types'
 import { useApiResource } from '@/features/api/use-api-resource'
 import { useSession } from '@/features/auth/session'
@@ -18,6 +17,7 @@ import {
 } from '@/features/expense/components/expense-edit-form'
 import { PhotoExpenseOverlay } from '@/features/expense/components/photo-expense-overlay'
 import { Receipt } from '@/features/expense/components/receipt'
+import { useMoneyVisibility } from '@/features/ui/money-visibility'
 import { StackHeader } from '@/features/ui/blur-header'
 import { headerHeight } from '@/features/ui/header-metrics'
 import { AnimatedPressable, useEntranceAnimation } from '@/features/ui/motion'
@@ -27,6 +27,7 @@ import { colors, fonts } from '@/features/ui/theme'
 export function ExpenseDetailScreen() {
   const params = useLocalSearchParams<{ id?: string }>()
   const { token } = useSession()
+  const { format } = useMoneyVisibility()
   const insets = useSafeAreaInsets()
   const { removeCapture } = useCaptureFlow()
   const load = useCallback(
@@ -148,7 +149,7 @@ export function ExpenseDetailScreen() {
           <View style={styles.photo}>
             <PhotoMedia expense={expense} token={token} />
             <PhotoExpenseOverlay
-              amount={formatMoney(expense.amountMinor, expense.currency)}
+              amount={format(expense.amountMinor, expense.currency)}
               category={categories.find((item) => item.id === expense.categoryId)}
               title={expense.caption || expense.merchant || 'Khoản chi'}
             />

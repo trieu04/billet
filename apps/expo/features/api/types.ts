@@ -114,6 +114,18 @@ export type Settings = {
   suggestionsEnabled: boolean
   ruleLearningEnabled: boolean
   suggestionLocationEnabled: boolean
+  /** Day of the month (1–28) on which a budget cycle starts. */
+  budgetCycleStartDay: number
+  /** Push alerts at 80% and 100% of a budget limit. */
+  budgetAlertsEnabled: boolean
+  /** When the first-run introduction was finished or skipped (F5). */
+  introCompletedAt: string | null
+  /** When the "Bắt đầu với Billet" checklist was hidden. */
+  checklistDismissedAt: string | null
+  /** Weekly and per-cycle summaries, sent as push notifications. */
+  summaryEnabled: boolean
+  /** Leave amounts out of push notification text. */
+  notificationAmountsHidden: boolean
 }
 
 export type SettingsOptions = {
@@ -150,6 +162,17 @@ export type BudgetToday = {
   state: 'within' | 'near' | 'over' | null
 }
 
+/** A category limit in effect for the cycle (F3), with what the category has spent in it. */
+export type BudgetCategoryLimit = {
+  categoryId: string
+  limitMinor: string
+  /** Cycle key the limit in effect was set from. */
+  effectiveFrom: string
+  spentMinor: string
+  /** Negative when spending is over the limit. */
+  remainingMinor: string
+}
+
 export type Budget = {
   month: string
   currency: string
@@ -161,6 +184,8 @@ export type Budget = {
   cycle: BudgetCycle
   /** Present only for the cycle in progress. */
   today: BudgetToday | null
+  /** Category limits in effect for this cycle. Independent of the total and may exceed it. */
+  categories: BudgetCategoryLimit[]
 }
 
 export type ExportJob = {

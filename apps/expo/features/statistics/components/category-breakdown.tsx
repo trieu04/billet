@@ -2,9 +2,11 @@ import { Feather } from '@expo/vector-icons'
 import { useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 
-import { formatMoney } from '@/features/api/format'
-import type { Category, SpendingReport } from '@/features/api/types'
+import type { BudgetCategoryLimit, Category, SpendingReport } from '@/features/api/types'
+import { categoryLimitStatus, type CategoryLimitTone } from '@/features/budget'
 import { categoryColors, categoryIcon } from '@/features/category/category-options'
+import { spokenAmounts } from '@/features/ui/money-display'
+import { useMoneyVisibility } from '@/features/ui/money-visibility'
 import { cardShadow } from '@/features/ui/card'
 import { AnimatedPressable } from '@/features/ui/motion'
 import { colors, fonts } from '@/features/ui/theme'
@@ -12,20 +14,37 @@ import { sharePercent } from '../screens/statistics-model'
 
 const collapsedCount = 5
 
+const limitColor: Record<CategoryLimitTone, string> = {
+  near: colors.peach,
+  over: colors.linkStrong,
+  within: '#9DBF92',
+}
+
 type CategoryBreakdownProps = {
   categories: SpendingReport['categories']
   catalog: Category[] | null
   currency: string
+  /** Category limits of the budget cycle this report covers (F3); absent outside it. */
+  limits?: BudgetCategoryLimit[]
 }
 
 /** Where the money went: one stacked bar, then each category ranked by amount. */
-export function CategoryBreakdown({ catalog, categories, currency }: CategoryBreakdownProps) {
+export function CategoryBreakdown({
+  catalog,
+  categories,
+  currency,
+  limits,
+}: CategoryBreakdownProps) {
   const [expanded, setExpanded] = useState(false)
+  const { format } = useMoneyVisibility()
   const byId = new Map(catalog?.map((category) => [category.id, category]) ?? [])
+  const limitById = new Map(limits?.map((limit) => [limit.categoryId, limit]) ?? [])
   const rows = categories.map((item, index) => {
     const meta = byId.get(item.categoryId)
+    const limit = limitById.get(item.categoryId)
     return {
       ...item,
+      limit: limit ? categoryLimitStatus(limit, (minor) => format(minor, currency)) : null,
       color: meta?.color ?? categoryColors[index % categoryColors.length],
       icon: categoryIcon(meta?.icon ?? ''),
       percent: sharePercent(item.sharePercent),
@@ -57,7 +76,11 @@ export function CategoryBreakdown({ catalog, categories, currency }: CategoryBre
       <View style={styles.list}>
         {visible.map((row) => (
           <View
-            accessibilityLabel={`${row.name}: ${formatMoney(row.totalMinor, currency)}, ${row.percent}%, ${row.count} khoản`}
+            accessibilityLabel={spokenAmounts(
+              `${row.name}: ${format(row.totalMinor, currency)}, ${row.percent}%, ${row.count} khoản${
+                row.limit ? `. Hạn mức ${row.limit.limit}, ${row.limit.text.toLowerCase()}` : ''
+              }`,
+            )}
             accessible
             key={row.categoryId}
             style={styles.row}
@@ -70,7 +93,7 @@ export function CategoryBreakdown({ catalog, categories, currency }: CategoryBre
                 <Text numberOfLines={1} style={styles.name}>
                   {row.name}
                 </Text>
-                <Text style={styles.amount}>{formatMoney(row.totalMinor, currency)}</Text>
+                <Text style={styles.amount}>{format(row.totalMinor, currency)}</Text>
               </View>
               <View style={styles.rowLine}>
                 <View style={styles.track}>
@@ -88,6 +111,24 @@ export function CategoryBreakdown({ catalog, categories, currency }: CategoryBre
                   {row.percent}% · {row.count} khoản
                 </Text>
               </View>
+              {row.limit ? (
+                <View style={styles.rowLine}>
+                  <View style={styles.limitTrack}>
+                    <View
+                      style={[
+                        styles.limitFill,
+                        {
+                          backgroundColor: limitColor[row.limit.tone],
+                          width: `${Math.max(2, row.limit.progress * 100)}%`,
+                        },
+                      ]}
+                    />
+                  </View>
+                  <Text style={[styles.limitText, row.limit.tone === 'over' && styles.limitOver]}>
+                    {row.limit.text} / {row.limit.limit}
+                  </Text>
+                </View>
+              ) : null}
             </View>
           </View>
         ))}
@@ -116,6 +157,16 @@ const styles = StyleSheet.create({
   fill: { borderRadius: 3, height: 6 },
   heading: { alignItems: 'baseline', flexDirection: 'row', justifyContent: 'space-between' },
   icon: { alignItems: 'center', borderRadius: 18, height: 36, justifyContent: 'center', width: 36 },
+  limitFill: { borderRadius: 1.5, height: 3 },
+  limitOver: { color: colors.linkStrong, fontFamily: fonts.semibold },
+  limitText: { color: colors.textSecondary, fontFamily: fonts.medium, fontSize: 12 },
+  limitTrack: {
+    backgroundColor: colors.chip,
+    borderRadius: 1.5,
+    flex: 1,
+    height: 3,
+    overflow: 'hidden',
+  },
   list: { gap: 14 },
   meta: { color: colors.textSecondary, fontFamily: fonts.regular, fontSize: 12 },
   more: {

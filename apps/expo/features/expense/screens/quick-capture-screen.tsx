@@ -29,6 +29,7 @@ import { usePinchZoom } from '../use-pinch-zoom'
 import { usePreparePhotoSuggestion } from '@/features/suggestion'
 import { AnimatedPressable } from '@/features/ui/motion'
 import { expensePhotoAspectRatio } from '@/features/ui/media'
+import { PermissionPrimer } from '@/features/ui/permission-primer'
 import { colors, fonts } from '@/features/ui/theme'
 
 const stripItemSize = { height: 64, width: 48 }
@@ -291,26 +292,25 @@ function PermissionPrompt({
 }) {
   if (loading) return <ActivityIndicator color="white" size="large" />
 
+  if (!unavailable)
+    return (
+      <PermissionPrimer
+        onAllow={onRequest}
+        permission="camera"
+        // The library and manual entry below stay usable, so there is no "later" here (BR-13).
+        status={canAskAgain ? 'undetermined' : 'denied'}
+        tone="dark"
+      />
+    )
+
   return (
     <View style={styles.permissionPrompt}>
       <Feather color={colors.peach} name="camera" size={34} />
       <Text style={styles.permissionText}>
-        {unavailable
-          ? 'Camera chưa khả dụng. Bạn có thể chọn ảnh từ thư viện.'
-          : canAskAgain
-            ? 'Cho phép camera để chụp khoản chi'
-            : 'Quyền camera đang tắt. Bật trong Cài đặt hoặc chọn ảnh từ thư viện.'}
+        Camera chưa khả dụng. Bạn có thể chọn ảnh từ thư viện.
       </Text>
       <Pressable accessibilityRole="button" onPress={onRequest} style={styles.permissionButton}>
-        <Text style={styles.permissionButtonText}>
-          {unavailable
-            ? 'Thử lại camera'
-            : canAskAgain
-              ? 'Cho phép camera'
-              : Platform.OS === 'web'
-                ? 'Thử lại'
-                : 'Mở Cài đặt'}
-        </Text>
+        <Text style={styles.permissionButtonText}>Thử lại camera</Text>
       </Pressable>
     </View>
   )

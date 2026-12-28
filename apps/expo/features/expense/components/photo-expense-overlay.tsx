@@ -6,6 +6,7 @@ import { type StyleProp, StyleSheet, Text, View, type ViewStyle } from 'react-na
 import type { Category } from '@/features/api/types'
 import { categoryIcon } from '@/features/category/category-options'
 import { colors, fonts } from '@/features/ui/theme'
+import { spokenAmounts } from '@/features/ui/money-display'
 
 /** Background of the caption, amount and category on a photo, on every screen. */
 export const photoFieldBackground = 'rgba(255,255,255,0.16)'
@@ -74,7 +75,13 @@ export function PhotoExpenseOverlay({
       </View>
       <View style={styles.bottomRow}>
         <View style={[styles.field, styles.amountField]}>
-          <Text adjustsFontSizeToFit minimumFontScale={0.6} numberOfLines={1} style={styles.amount}>
+          <Text
+            accessibilityLabel={spokenAmounts(amount)}
+            adjustsFontSizeToFit
+            minimumFontScale={0.6}
+            numberOfLines={1}
+            style={styles.amount}
+          >
             {amount}
           </Text>
         </View>

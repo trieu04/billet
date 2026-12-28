@@ -38,6 +38,30 @@ type SessionContextValue = {
 
 const SessionContext = createContext<SessionContextValue | null>(null)
 
+type LogoutTask = (accessToken: string) => Promise<void>
+const logoutTasks = new Set<LogoutTask>()
+const LOGOUT_TASK_TIMEOUT_MS = 3000
+
+/**
+ * Runs `task` with the access token right before logout clears the session, for cleanup that
+ * needs authentication (such as unregistering a push device). Failures never block logout.
+ */
+export function addLogoutTask(task: LogoutTask) {
+  logoutTasks.add(task)
+  return () => {
+    logoutTasks.delete(task)
+  }
+}
+
+async function runLogoutTasks(accessToken: string | null) {
+  if (!accessToken || logoutTasks.size === 0) return
+  const timeout = new Promise<void>((resolve) => setTimeout(resolve, LOGOUT_TASK_TIMEOUT_MS))
+  await Promise.race([
+    Promise.allSettled([...logoutTasks].map((task) => task(accessToken))),
+    timeout,
+  ])
+}
+
 async function loadToken() {
   if (Platform.OS === 'web') return globalThis.localStorage?.getItem(TOKEN_KEY) ?? null
   return SecureStore.getItemAsync(TOKEN_KEY)
@@ -74,6 +98,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
   const [ready, setReady] = useState(false)
 
   const logout = useCallback(async () => {
+    await runLogoutTasks(await loadToken())
     const refreshToken = await loadRefreshToken()
     if (refreshToken) {
       void apiRequest('/auth/logout', { method: 'POST', body: { refreshToken } }).catch(

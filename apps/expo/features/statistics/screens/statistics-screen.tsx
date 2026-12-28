@@ -1,16 +1,19 @@
 import { Feather } from '@expo/vector-icons'
-import { router, useFocusEffect } from 'expo-router'
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Animated, ScrollView, type ScrollViewInstance, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { apiRequest } from '@/features/api/client'
-import { formatMoney, localDate } from '@/features/api/format'
+import { localDate } from '@/features/api/format'
 import type { Budget, Category, SpendingReport } from '@/features/api/types'
 import { useApiResource } from '@/features/api/use-api-resource'
+import { spokenAmounts } from '@/features/ui/money-display'
+import { type MoneyFormat, useMoneyVisibility } from '@/features/ui/money-visibility'
 import { cardShadow } from '@/features/ui/card'
 import { headerHeight } from '@/features/ui/header-metrics'
 import { AnimatedPressable, useEntranceAnimation } from '@/features/ui/motion'
+import { Skeleton, SkeletonGroup } from '@/features/ui/skeleton'
 import { colors, fonts } from '@/features/ui/theme'
 import { BudgetCard } from '../components/budget-card'
 import { CategoryBreakdown } from '../components/category-breakdown'
@@ -27,6 +30,9 @@ import {
   defaultBucketKey,
   elapsedDays,
   formatInsightDay,
+  linkedPeriod,
+  weekDailyLimit,
+  offsetForDate,
   peakBucket,
   periodTitle,
   reportQuery,
@@ -52,9 +58,27 @@ export function StatisticsScreen() {
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
   // Months follow the budget cycle; its start day arrives with the first budget overview.
   const [cycleStartDay, setCycleStartDay] = useState(1)
+  // A link (a summary notification) names a day inside the period to open. The offset follows
+  // from it once the cycle start day is known, until the user moves on.
+  const [anchorDate, setAnchorDate] = useState<string | null>(null)
+  const params = useLocalSearchParams<{ period?: string; date?: string }>()
+  const paramsKey = `${params.period ?? ''}|${params.date ?? ''}`
+  const [appliedParams, setAppliedParams] = useState('|')
+  if (paramsKey !== appliedParams) {
+    setAppliedParams(paramsKey)
+    const linked = linkedPeriod(params)
+    if (linked) {
+      setPeriod(linked.period)
+      setOffset(0)
+      setAnchorDate(linked.date)
+      setSelectedKey(null)
+    }
+  }
+  const shownOffset =
+    anchorDate === null ? offset : offsetForDate(period, anchorDate, today, cycleStartDay)
   const requested = useMemo(
-    () => reportWindow(period, offset, today, cycleStartDay),
-    [cycleStartDay, offset, period, today],
+    () => reportWindow(period, shownOffset, today, cycleStartDay),
+    [cycleStartDay, shownOffset, period, today],
   )
   const query = reportQuery(requested, deviceTimezone(), currency)
   const heading = periodTitle(requested, today)
@@ -63,10 +87,12 @@ export function StatisticsScreen() {
     async (token: string) => {
       const [report, budget] = await Promise.all([
         apiRequest<SpendingReport>(`/reports/spending?${query}`, { token }),
-        requested.cycleKey
-          ? apiRequest<Budget>(`/budgets?month=${requested.cycleKey}&currency=${currency}`, {
-              token,
-            }).catch(() => null)
+        // Months show their own cycle; weeks need the cycle in progress for the daily limit.
+        requested.cycleKey || requested.period === 'week'
+          ? apiRequest<Budget>(
+              `/budgets?${requested.cycleKey ? `month=${requested.cycleKey}&` : ''}currency=${currency}`,
+              { token },
+            ).catch(() => null)
           : Promise.resolve(null),
       ])
       // A changed start day moves the month window, which reloads with the new bounds.
@@ -113,10 +139,12 @@ export function StatisticsScreen() {
     if (next === period) return
     setPeriod(next)
     setOffset(0)
+    setAnchorDate(null)
     setSelectedKey(null)
   }
   const move = (step: number) => {
-    setOffset((value) => Math.min(0, value + step))
+    setOffset(Math.min(0, shownOffset + step))
+    setAnchorDate(null)
     setSelectedKey(null)
   }
 
@@ -129,12 +157,12 @@ export function StatisticsScreen() {
         showsVerticalScrollIndicator={false}
       >
         <PeriodSwitcher
-          canGoForward={offset < 0}
+          canGoForward={shownOffset < 0}
           caption={heading.caption}
           onBack={() => move(-1)}
           onForward={() => move(1)}
           onPeriodChange={changePeriod}
-          onReset={() => move(-offset)}
+          onReset={() => move(-shownOffset)}
           period={period}
           title={heading.title}
         />
@@ -195,24 +223,28 @@ function ReportBody({
       ? selectedKey
       : defaultBucketKey(reached)
   const comparison = comparisonSummary(report)
+  const { format } = useMoneyVisibility()
   const empty = report.count === 0
   const bucketAverage = reached.length ? Number(report.totalMinor) / reached.length : 0
   // Show the budget only for the cycle this report covers, so `spentMinor` matches the total.
   const budgetMonth =
     range.period === 'month' && budget?.cycle.startDate === localDate(range.start) ? budget : null
   const pace = budgetMonth ? budgetPace(budgetMonth) : null
+  const dailyLimit = weekDailyLimit(range, budget)
   const elapsed = elapsedDays(range)
 
   return (
     <>
       <Animated.View
-        accessibilityLabel={`Tổng chi ${formatMoney(report.totalMinor, report.currency)}, ${report.count} khoản. ${comparison.text} ${comparison.detail}.`}
+        accessibilityLabel={spokenAmounts(
+          `Tổng chi ${format(report.totalMinor, report.currency)}, ${report.count} khoản. ${comparison.text} ${comparison.detail}.`,
+        )}
         accessible
         style={[styles.hero, heroEntrance]}
       >
         <Text style={styles.heroLabel}>Tổng chi</Text>
         <Text adjustsFontSizeToFit numberOfLines={1} selectable style={styles.total}>
-          {formatMoney(report.totalMinor, report.currency)}
+          {format(report.totalMinor, report.currency)}
         </Text>
         <View style={styles.heroMeta}>
           <View style={[styles.chip, chipTone[comparison.tone]]}>
@@ -235,6 +267,7 @@ function ReportBody({
             averageMinor={reached.length > 1 ? bucketAverage : null}
             buckets={buckets}
             currency={report.currency}
+            dailyLimitMinor={dailyLimit}
             onSelect={onSelect}
             selectedKey={selected}
           />
@@ -260,6 +293,7 @@ function ReportBody({
             catalog={catalog}
             categories={report.categories}
             currency={report.currency}
+            limits={budgetMonth?.categories}
           />
         ) : null}
         {!empty ? (
@@ -267,7 +301,7 @@ function ReportBody({
             <Text accessibilityRole="header" style={styles.sectionTitle}>
               Điểm nhấn
             </Text>
-            <HighlightGrid items={highlights(report, range, buckets, elapsed)} />
+            <HighlightGrid items={highlights(report, range, buckets, elapsed, format)} />
           </View>
         ) : null}
       </Animated.View>
@@ -280,8 +314,9 @@ function highlights(
   range: ReportWindow,
   buckets: ChartBucket[],
   elapsed: number,
+  format: MoneyFormat,
 ): Highlight[] {
-  const money = (value: string) => formatMoney(value, report.currency)
+  const money = (value: string) => format(value, report.currency)
   const reached = buckets.filter((bucket) => !bucket.isFuture)
   const topDay = report.insights.find((insight) => insight.type === 'highest_spend_day')
   const perItem: Highlight = {
@@ -387,12 +422,12 @@ function ErrorCard({ message, onRetry }: { message: string; onRetry: () => void 
 
 function LoadingSkeleton() {
   return (
-    <View accessibilityLabel="Đang tải thống kê" accessible style={styles.skeleton}>
-      <View style={[styles.skeletonLine, { width: 70 }]} />
-      <View style={[styles.skeletonLine, styles.skeletonTotal]} />
-      <View style={[styles.skeletonCard, { height: 230 }]} />
-      <View style={[styles.skeletonCard, { height: 180 }]} />
-    </View>
+    <SkeletonGroup label="Đang tải thống kê" style={styles.skeleton}>
+      <Skeleton height={14} radius={6} style={styles.skeletonLine} width={70} />
+      <Skeleton height={40} radius={6} style={styles.skeletonLine} width={200} />
+      <Skeleton height={230} radius={24} style={styles.skeletonCard} />
+      <Skeleton height={180} radius={24} style={styles.skeletonCard} />
+    </SkeletonGroup>
   )
 }
 
@@ -484,9 +519,8 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   skeleton: { gap: 12, marginTop: 6 },
-  skeletonCard: { backgroundColor: colors.chip, borderRadius: 24, marginHorizontal: 16 },
-  skeletonLine: { backgroundColor: colors.chip, borderRadius: 6, height: 14, marginHorizontal: 20 },
-  skeletonTotal: { height: 40, width: 200 },
+  skeletonCard: { marginHorizontal: 16, width: 'auto' },
+  skeletonLine: { marginHorizontal: 20 },
   stack: { gap: 12 },
   total: { color: colors.text, fontFamily: fonts.amount, fontSize: 42, letterSpacing: -1.2 },
 })
