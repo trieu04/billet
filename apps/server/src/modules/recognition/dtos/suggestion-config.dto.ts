@@ -82,7 +82,7 @@ export class SuggestionConfigResponseDto {
   @ApiProperty({
     type: [DecisionRecipientDto],
     description:
-      'Third parties a photo may be sent to; empty when no provider is configured. Clients ask the user about each one by name and ask again when an id they have no answer for appears.',
+      'Third parties a photo may be sent to, now or later; empty when no provider is configured. Clients ask the user about each one by name and ask again when an id they have no answer for appears.',
   })
   decisionProviders: DecisionRecipientDto[]
   @ApiProperty({ type: SuggestionFeaturesDto }) features: SuggestionFeaturesDto

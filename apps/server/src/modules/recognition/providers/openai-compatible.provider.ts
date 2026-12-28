@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import { parseDecisionText } from '../decision-output'
 import {
   DecisionProviderError,
@@ -10,6 +9,7 @@ import {
 } from '../interface'
 import { isRecord, optionalNumber, postJson, toBase64 } from './http'
 import { buildDecisionPrompt, DECISION_SYSTEM_INSTRUCTION } from './prompt'
+import { compatibleRecipient } from './recipients'
 
 export interface OpenAiCompatibleOptions {
   model: string
@@ -36,10 +36,7 @@ export class OpenAiCompatibleDecisionProvider implements DecisionProvider {
 
   constructor(options: OpenAiCompatibleOptions) {
     this.model = options.model
-    this.recipient = {
-      id: recipientId(options.baseUrl, options.recipientName),
-      name: options.recipientName,
-    }
+    this.recipient = compatibleRecipient(options.baseUrl, options.recipientName)
     this.limits = { maxImageBytes: options.maxImageBytes, maxChoices: options.maxChoices }
     this.endpoint = `${options.baseUrl.replace(/\/+$/, '')}/chat/completions`
     this.apiKey = options.apiKey
@@ -102,12 +99,4 @@ function extractUsage(payload: unknown): DecisionUsage | undefined {
     return undefined
   }
   return { inputTokens, outputTokens, costMicroUsd }
-}
-
-/** Follows the host and the name, so that pointing the adapter elsewhere asks every user again. */
-function recipientId(baseUrl: string, name: string): string {
-  const digest = createHash('sha256')
-    .update(`${new URL(baseUrl).host}\n${name}`)
-    .digest('hex')
-  return `openai-compatible-${digest.slice(0, 12)}`
 }

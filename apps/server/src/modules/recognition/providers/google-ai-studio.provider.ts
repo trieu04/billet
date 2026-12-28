@@ -13,6 +13,7 @@ import {
   DECISION_RESPONSE_SCHEMA,
   DECISION_SYSTEM_INSTRUCTION,
 } from './prompt'
+import { GOOGLE_RECIPIENT } from './recipients'
 
 const GOOGLE_API_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta'
 
@@ -32,7 +33,7 @@ export interface GoogleAiStudioOptions {
  */
 export class GoogleAiStudioDecisionProvider implements DecisionProvider {
   readonly id = 'google-ai-studio'
-  readonly recipient = { id: 'google-ai-studio', name: 'Google AI Studio' }
+  readonly recipient = GOOGLE_RECIPIENT
   readonly model: string
   readonly limits: DecisionProvider['limits']
   private readonly keys: ApiKeyPool

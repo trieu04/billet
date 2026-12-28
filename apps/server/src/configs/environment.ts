@@ -7,6 +7,9 @@ export const DECISION_PROVIDER_IDS = [
   'google-ai-studio',
   'openai-compatible',
 ] as const
+/** Providers that send photos to a third party, so users have to be asked about them. */
+export const CONSENT_PROVIDER_IDS = ['google-ai-studio', 'openai-compatible'] as const
+export type ConsentProviderId = (typeof CONSENT_PROVIDER_IDS)[number]
 export type DecisionProviderId = (typeof DECISION_PROVIDER_IDS)[number]
 
 const REGISTRATION_VERIFICATION_POLICIES = ['none', 'email', 'phone', 'one_of', 'both'] as const
@@ -93,6 +96,7 @@ export function validateEnvironment(environment: Record<string, unknown>): Recor
     errors.push('EXPENSE_DECISION_MAX_IMAGE_BYTES must be an integer between 1024 and 10485760')
   }
   validateDecisionProvider(environment, nodeEnv, errors)
+  validateConsentProviders(environment, errors)
   const adminUserIds = getString(environment, 'ADMIN_USER_IDS', '').trim()
   if (adminUserIds && adminUserIds.split(',').some((item) => !isPositiveBigint(item.trim()))) {
     errors.push('ADMIN_USER_IDS must be a comma-separated list of positive user ids')
@@ -178,6 +182,21 @@ function validateDecisionProvider(
       errors.push('EXPENSE_DECISION_BASE_URL must be an http or https URL')
     }
   }
+}
+
+function validateConsentProviders(environment: Record<string, unknown>, errors: string[]): void {
+  const key = 'EXPENSE_DECISION_CONSENT_PROVIDERS'
+  const ids = getString(environment, key, '')
+    .split(',')
+    .map((id) => id.trim())
+    .filter(Boolean)
+  if (ids.some((id) => !CONSENT_PROVIDER_IDS.includes(id as ConsentProviderId)))
+    errors.push(`${key} must be a comma-separated list of: ${CONSENT_PROVIDER_IDS.join(', ')}`)
+  if (!ids.includes('openai-compatible')) return
+  if (!isHttpUrl(getString(environment, 'EXPENSE_DECISION_BASE_URL', '').trim()))
+    errors.push(`EXPENSE_DECISION_BASE_URL is required when ${key} has openai-compatible`)
+  if (!getString(environment, 'EXPENSE_DECISION_RECIPIENT_NAME', '').trim())
+    errors.push(`EXPENSE_DECISION_RECIPIENT_NAME is required when ${key} has openai-compatible`)
 }
 
 function isHttpUrl(value: string): boolean {
