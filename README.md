@@ -16,6 +16,7 @@ Feature scope and acceptance criteria are maintained in the [business requiremen
 | ------------- | ---------------------------------------------------------- |
 | `apps/server` | NestJS API backed by PostgreSQL and private media storage  |
 | `apps/web`    | Vite + React web app                                       |
+| `apps/ios`    | Native SwiftUI iOS app (Xcode, outside the pnpm workspace) |
 | `apps/expo`   | Preserved legacy Expo Router client, managed independently |
 | `docs`        | Requirements, technical designs, and development guidance  |
 

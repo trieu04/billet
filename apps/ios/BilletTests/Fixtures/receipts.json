@@ -1,0 +1,386 @@
+{
+  "captureTime": "2026-10-31T03:00:00.000Z",
+  "receipts": [
+    {
+      "name": "coffee shop with diacritics, cash and change lines",
+      "lines": [
+        {
+          "text": "HIGHLANDS COFFEE"
+        },
+        {
+          "text": "CÔNG TY CP DỊCH VỤ CÀ PHÊ CAO NGUYÊN"
+        },
+        {
+          "text": "Địa chỉ: 12 Nguyễn Huệ, Q.1, TP.HCM"
+        },
+        {
+          "text": "ĐT: 028 3822 1234"
+        },
+        {
+          "text": "PHIẾU THANH TOÁN"
+        },
+        {
+          "text": "Ngày: 28/10/2026 08:42"
+        },
+        {
+          "text": "Thu ngân: Lan   Bàn: 12"
+        },
+        {
+          "text": "Tên hàng      SL   Thành tiền"
+        },
+        {
+          "text": "Cà phê sữa đá  1   29.000"
+        },
+        {
+          "text": "Bạc xỉu        1   29.000"
+        },
+        {
+          "text": "Tổng tiền hàng     58.000"
+        },
+        {
+          "text": "VAT 8%              4.296"
+        },
+        {
+          "text": "TỔNG CỘNG         58.000đ"
+        },
+        {
+          "text": "TIỀN MẶT         100.000đ"
+        },
+        {
+          "text": "TIỀN THỪA         42.000đ"
+        },
+        {
+          "text": "Cảm ơn quý khách!"
+        }
+      ],
+      "expected": {
+        "amount": "58000",
+        "date": "2026-10-28T01:42:00.000Z",
+        "merchant": "HIGHLANDS COFFEE"
+      }
+    },
+    {
+      "name": "same coffee receipt with diacritics dropped and comma separators",
+      "lines": [
+        {
+          "text": "HIGHLANDS COFFEE"
+        },
+        {
+          "text": "CONG TY CP DICH VU CA PHE CAO NGUYEN"
+        },
+        {
+          "text": "Dia chi: 12 Nguyen Hue, Q.1, TP.HCM"
+        },
+        {
+          "text": "Ngay: 28-10-2026 08:42"
+        },
+        {
+          "text": "Ca phe sua da   1   29,000"
+        },
+        {
+          "text": "Bac xiu         1   29,000"
+        },
+        {
+          "text": "TONG CONG        58,000d"
+        },
+        {
+          "text": "TIEN MAT        100,000d"
+        },
+        {
+          "text": "TIEN THUA        42,000d"
+        }
+      ],
+      "expected": {
+        "amount": "58000",
+        "date": "2026-10-28T01:42:00.000Z",
+        "merchant": "HIGHLANDS COFFEE"
+      }
+    },
+    {
+      "name": "convenience store with discount and THANH TOAN VND",
+      "lines": [
+        {
+          "text": "Circle K"
+        },
+        {
+          "text": "Số 5 Lê Lợi, Quận 1"
+        },
+        {
+          "text": "MST: 0312345678"
+        },
+        {
+          "text": "HÓA ĐƠN BÁN HÀNG"
+        },
+        {
+          "text": "30/10/26 19:05"
+        },
+        {
+          "text": "Mì Hảo Hảo x2       12.000"
+        },
+        {
+          "text": "Nước suối Aquafina  8.000"
+        },
+        {
+          "text": "Sữa tươi TH 1L      38.000"
+        },
+        {
+          "text": "Bánh mì sandwich    157.000"
+        },
+        {
+          "text": "Tổng tiền hàng      215.000"
+        },
+        {
+          "text": "Giảm giá            15.000"
+        },
+        {
+          "text": "THANH TOÁN        200.000 VND"
+        },
+        {
+          "text": "Tiền khách đưa    500.000"
+        },
+        {
+          "text": "Tiền thừa         300.000"
+        }
+      ],
+      "expected": {
+        "amount": "200000",
+        "date": "2026-10-30T12:05:00.000Z",
+        "merchant": "Circle K"
+      }
+    },
+    {
+      "name": "restaurant total includes VAT note in parentheses",
+      "lines": [
+        {
+          "text": "Nhà hàng Cơm Niêu Sài Gòn"
+        },
+        {
+          "text": "45 Trần Hưng Đạo, P. Phạm Ngũ Lão"
+        },
+        {
+          "text": "Tel: 0903 123 456"
+        },
+        {
+          "text": "Ngày 27 tháng 10 năm 2026"
+        },
+        {
+          "text": "Gà nướng             1   420.000"
+        },
+        {
+          "text": "Cá kho tộ            1   380.000"
+        },
+        {
+          "text": "Canh chua            1   250.000"
+        },
+        {
+          "text": "Nước ngọt            4   200.000"
+        },
+        {
+          "text": "Tổng tiền (đã gồm VAT 8%)   1.250.000đ"
+        },
+        {
+          "text": "Thanh toán thẻ VISA"
+        }
+      ],
+      "expected": {
+        "amount": "1250000",
+        "date": "2026-10-27T05:00:00.000Z",
+        "merchant": "Nhà hàng Cơm Niêu Sài Gòn"
+      }
+    },
+    {
+      "name": "label and amount recognized as separate lines with boxes",
+      "lines": [
+        {
+          "text": "PHỞ 24",
+          "box": [0.3, 0.05, 0.4, 0.04]
+        },
+        {
+          "text": "Ngày: 29/10/2026",
+          "box": [0.1, 0.12, 0.5, 0.03]
+        },
+        {
+          "text": "Phở bò tái",
+          "box": [0.1, 0.3, 0.4, 0.03]
+        },
+        {
+          "text": "65.000",
+          "box": [0.75, 0.3, 0.15, 0.03]
+        },
+        {
+          "text": "Tạm tính",
+          "box": [0.1, 0.4, 0.3, 0.03]
+        },
+        {
+          "text": "65.000",
+          "box": [0.75, 0.4, 0.15, 0.03]
+        },
+        {
+          "text": "TỔNG CỘNG",
+          "box": [0.1, 0.46, 0.35, 0.035]
+        },
+        {
+          "text": "65.000",
+          "box": [0.74, 0.462, 0.16, 0.035]
+        },
+        {
+          "text": "Tiền mặt",
+          "box": [0.1, 0.52, 0.3, 0.03]
+        },
+        {
+          "text": "100.000",
+          "box": [0.72, 0.52, 0.18, 0.03]
+        }
+      ],
+      "expected": {
+        "amount": "65000",
+        "date": "2026-10-29T05:00:00.000Z",
+        "merchant": "PHỞ 24"
+      }
+    },
+    {
+      "name": "amount on the next line without boxes",
+      "lines": [
+        {
+          "text": "Bách Hóa XANH"
+        },
+        {
+          "text": "Ngày: 30/10/2026 10:15"
+        },
+        {
+          "text": "Tổng cộng"
+        },
+        {
+          "text": "152.500"
+        },
+        {
+          "text": "Tiền mặt"
+        },
+        {
+          "text": "200.000"
+        }
+      ],
+      "expected": {
+        "amount": "152500",
+        "date": "2026-10-30T03:15:00.000Z",
+        "merchant": "Bách Hóa XANH"
+      }
+    },
+    {
+      "name": "parking ticket without a printed amount",
+      "lines": [
+        {
+          "text": "BÃI GIỮ XE TÒA A"
+        },
+        {
+          "text": "VÉ XE MÁY"
+        },
+        {
+          "text": "Biển số: 59X1-123.45"
+        },
+        {
+          "text": "Giờ vào: 07:45 31-10-26"
+        },
+        {
+          "text": "Vui lòng giữ vé cẩn thận"
+        }
+      ],
+      "expected": {
+        "date": "2026-10-31T00:45:00.000Z",
+        "merchant": "BÃI GIỮ XE TÒA A"
+      }
+    },
+    {
+      "name": "OCR noise: lowercase d suffix, no separators, stray punctuation",
+      "lines": [
+        {
+          "text": "*** QUÁN CƠM TẤM 68 ***"
+        },
+        {
+          "text": "Tong tien: 1.250.000 VND"
+        },
+        {
+          "text": "TIEN KHACH DUA 1500000"
+        }
+      ],
+      "expected": {
+        "amount": "1250000",
+        "merchant": "QUÁN CƠM TẤM 68"
+      }
+    },
+    {
+      "name": "anonymized bank transfer receipt ignores accounts, balance, reference and fee",
+      "lines": [
+        {
+          "text": "NGÂN HÀNG MẪU"
+        },
+        {
+          "text": "GIAO DỊCH THÀNH CÔNG"
+        },
+        {
+          "text": "Thời gian: 30/10/2026 21:17"
+        },
+        {
+          "text": "Tài khoản nguồn: 0123 4567 8901"
+        },
+        {
+          "text": "Người nhận: NGUYEN VAN A"
+        },
+        {
+          "text": "Số tài khoản: 0987 6543 2100"
+        },
+        {
+          "text": "Số tiền giao dịch: 850.000 VND"
+        },
+        {
+          "text": "Phí dịch vụ: 11.000 VND"
+        },
+        {
+          "text": "Số dư còn lại: 12.345.678 VND"
+        },
+        {
+          "text": "Mã giao dịch: FT261234567890"
+        },
+        {
+          "text": "Nội dung: THANH TOAN DON HANG"
+        }
+      ],
+      "expected": {
+        "amount": "850000",
+        "date": "2026-10-30T14:17:00.000Z",
+        "merchant": "NGÂN HÀNG MẪU"
+      }
+    },
+    {
+      "name": "balance due stays a total",
+      "lines": [
+        {
+          "text": "CAFE MAU"
+        },
+        {
+          "text": "Balance due: 120.000"
+        }
+      ],
+      "expected": {
+        "amount": "120000"
+      }
+    },
+    {
+      "name": "payment from an account stays a total",
+      "lines": [
+        {
+          "text": "NGÂN HÀNG MẪU"
+        },
+        {
+          "text": "Thanh toán từ tài khoản: 850.000 VND"
+        },
+        {
+          "text": "Số dư: 12.345.678 VND"
+        }
+      ],
+      "expected": {
+        "amount": "850000"
+      }
+    }
+  ]
+}

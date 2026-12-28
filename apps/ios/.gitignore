@@ -1,0 +1,8 @@
+Billet.xcodeproj/
+DerivedData/
+build/
+*.xcuserstate
+xcuserdata/
+Config/Local.xcconfig
+Config/Release.local.xcconfig
+Config/GoogleService-Info.plist
