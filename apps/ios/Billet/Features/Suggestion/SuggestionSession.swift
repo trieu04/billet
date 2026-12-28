@@ -7,8 +7,8 @@ struct SuggestionServices {
     var recognizeText: @Sendable (URL) async -> [OCRLine]?
     /// A small copy without metadata, or `nil` when it cannot be made small enough.
     var compress: @Sendable (URL, DecisionImageConfig) async -> Data?
-    /// `nil` on any failure. The session never retries.
-    var decide: @Sendable (_ image: Data, _ placeKey: String?, _ deadline: Duration) async -> InferenceResult?
+    /// Only the named providers may receive the image. `nil` on any failure. The session never retries.
+    var decide: @Sendable (_ image: Data, _ providers: [String], _ placeKey: String?, _ deadline: Duration) async -> InferenceResult?
     /// `nil` unless the location permission was granted before.
     var placeKey: @Sendable () async -> String?
     var now: @Sendable () -> Date = { Date() }
@@ -16,12 +16,12 @@ struct SuggestionServices {
 
     /// For manual entries and sample photos.
     static let none = SuggestionServices(
-        recognizeText: { _ in nil }, compress: { _, _ in nil }, decide: { _, _, _ in nil }, placeKey: { nil })
+        recognizeText: { _ in nil }, compress: { _, _ in nil }, decide: { _, _, _, _ in nil }, placeKey: { nil })
 }
 
 /// Suggestions for one photo. Text recognition, the decision request and the place key run side by
 /// side and feed one draft, within a budget counted from the moment the app has the photo: a shared
-/// one may have waited for hours. The decision request is the only thing that sends the photo to the
+/// one may have waited for hours. The decision request is the only thing that sends the photo to an
 /// AI provider, and it needs consent.
 @MainActor @Observable
 final class SuggestionSession {
@@ -42,8 +42,8 @@ final class SuggestionSession {
     private(set) var ocr: Branch = .idle
     private(set) var decision: Branch = .idle
     private(set) var location: Branch = .idle
-    /// True while the photo waits for the user's word on sending it to the AI provider.
-    private(set) var needsConsent = false
+    /// Set while the photo waits for the user's word on sending it to an AI provider.
+    private(set) var question: PhotoQuestion?
 
     /// True for a real photo, whose provenance is saved with the expense.
     @ObservationIgnored let hasPhoto: Bool
@@ -52,23 +52,23 @@ final class SuggestionSession {
     @ObservationIgnored private let snapshot: SuggestionSnapshot?
     @ObservationIgnored private let services: SuggestionServices
     @ObservationIgnored private let gate = PlaceGate()
-    @ObservationIgnored private var allowsPhoto: Bool?
+    @ObservationIgnored private var consents: [String: Bool]
     @ObservationIgnored private var budgetStart: Date
     @ObservationIgnored private var started = false
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
     @ObservationIgnored private var lastContext: RuleContext?
 
-    /// `allowsPhoto` is `nil` while the user has not been asked; the session then waits for the answer.
+    /// `consents` are the answers by provider id. The session waits for the ones that are missing.
     init(
         generation: Int = 0, photo: URL?, capturedAt: Date, snapshot: SuggestionSnapshot?,
-        allowsPhoto: Bool? = nil, services: SuggestionServices
+        consents: [String: Bool] = [:], services: SuggestionServices
     ) {
         self.photo = photo
         hasPhoto = photo != nil
         self.capturedAt = capturedAt
         budgetStart = services.now()
         self.snapshot = snapshot
-        self.allowsPhoto = allowsPhoto
+        self.consents = consents
         self.services = services
         draft = SuggestionDraft(generation: generation, captureTime: capturedAt)
     }
@@ -102,20 +102,25 @@ final class SuggestionSession {
         applyRules()
         runLocation(snapshot)
         tasks.append(Task { [weak self] in await self?.runOCR(photo) })
-        if snapshot.features.decision, allowsPhoto == nil {
-            needsConsent = true
-        } else {
+        let unanswered = snapshot.decisionProviders.filter { consents[$0.id] == nil }
+        if unanswered.isEmpty {
             runBudget(photo, snapshot)
+        } else {
+            question = PhotoQuestion(providers: unanswered, allowed: allowedProviders)
         }
     }
 
     /// Reading the question takes longer than the budget, which therefore starts with the answer.
-    func answerConsent(_ allowed: Bool) {
-        guard needsConsent, let photo, let snapshot else { return }
-        needsConsent = false
-        allowsPhoto = allowed
+    func answer(_ question: PhotoQuestion, _ allowed: Bool) {
+        guard self.question == question, let photo, let snapshot else { return }
+        self.question = nil
+        for provider in question.providers { consents[provider.id] = allowed }
         budgetStart = services.now()
         runBudget(photo, snapshot)
+    }
+
+    private var allowedProviders: [DecisionProvider] {
+        snapshot?.decisionProviders.filter { consents[$0.id] == true } ?? []
     }
 
     private var remaining: Double { Self.budget - services.now().timeIntervalSince(budgetStart) }
@@ -137,7 +142,7 @@ final class SuggestionSession {
     private func stop(_ next: Status) {
         guard status == .active else { return }
         status = next
-        needsConsent = false
+        question = nil
         tasks.forEach { $0.cancel() }
         tasks = []
         func settle(_ branch: Branch) -> Branch { branch == .pending || branch == .idle ? .skipped : branch }
@@ -199,7 +204,8 @@ final class SuggestionSession {
     }
 
     private func runDecision(_ photo: URL, _ snapshot: SuggestionSnapshot) async {
-        guard snapshot.features.decision, allowsPhoto == true else {
+        let providers = allowedProviders.map(\.id)
+        guard !providers.isEmpty else {
             decision = .skipped
             return
         }
@@ -213,7 +219,7 @@ final class SuggestionSession {
             decision = .failed
             return
         }
-        let result = await services.decide(image, place, .milliseconds(Int64(remaining * 1000)))
+        let result = await services.decide(image, providers, place, .milliseconds(Int64(remaining * 1000)))
         guard status == .active else { return }
         inference = result
         guard let result, result.status == .succeeded else {

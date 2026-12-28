@@ -85,6 +85,7 @@ function request(overrides: Partial<InferenceRequest> = {}): InferenceRequest {
     clientRequestId: 'photo-0001',
     locale: 'vi-VN',
     placeKey: 'w3gvk1c',
+    consentedProviders: ['fake'],
     deadlineMs: null,
     signal: new AbortController().signal,
     receivedAt: Date.now(),
@@ -178,6 +179,30 @@ describe('InferenceService', () => {
     expect(choiceSets.build).not.toHaveBeenCalled()
   })
 
+  it.each([[[]], [['google-ai-studio']]])(
+    'keeps the photo when the user agreed to %p only',
+    async (consentedProviders: string[]) => {
+      const provider = new FakeDecisionProvider({ maxImageBytes: 1_048_576, output })
+      const { service, choiceSets } = setup(provider)
+
+      await expect(service.infer('7', request({ consentedProviders }))).resolves.toMatchObject({
+        status: 'unavailable',
+        reason: 'consent_required',
+      })
+      expect(provider.calls).toHaveLength(0)
+      expect(choiceSets.build).not.toHaveBeenCalled()
+    },
+  )
+
+  it('sends the photo when one of the agreed providers is in use', async () => {
+    const provider = new FakeDecisionProvider({ maxImageBytes: 1_048_576, output })
+    const { service } = setup(provider)
+
+    await expect(
+      service.infer('7', request({ consentedProviders: ['google-ai-studio', 'fake'] })),
+    ).resolves.toMatchObject({ status: 'succeeded' })
+  })
+
   it('skips the provider when less than one second of the deadline remains', async () => {
     const provider = new FakeDecisionProvider({ maxImageBytes: 1_048_576, output })
     const { service } = setup(provider)
@@ -194,6 +219,7 @@ describe('InferenceService', () => {
       id: 'stubborn',
       model: 'm',
       limits: { maxImageBytes: 1_048_576, maxChoices: 64 },
+      recipient: { id: 'fake', name: 'Fake' },
       decide: () => new Promise(() => undefined),
     }
     const { service } = setup(provider)

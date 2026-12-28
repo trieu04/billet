@@ -167,7 +167,12 @@ function validateDecisionProvider(
     }
   }
   if (provider === 'openai-compatible') {
-    requireKeys(['EXPENSE_DECISION_MODEL', 'EXPENSE_DECISION_BASE_URL', 'EXPENSE_DECISION_API_KEY'])
+    requireKeys([
+      'EXPENSE_DECISION_MODEL',
+      'EXPENSE_DECISION_BASE_URL',
+      'EXPENSE_DECISION_API_KEY',
+      'EXPENSE_DECISION_RECIPIENT_NAME',
+    ])
     const baseUrl = environment.EXPENSE_DECISION_BASE_URL
     if (typeof baseUrl === 'string' && baseUrl.trim() !== '' && !isHttpUrl(baseUrl.trim())) {
       errors.push('EXPENSE_DECISION_BASE_URL must be an http or https URL')

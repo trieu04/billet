@@ -20,6 +20,7 @@ import {
   type DecisionInput,
   type DecisionOutput,
   type DecisionProvider,
+  type DecisionRecipient,
 } from '../interface'
 import {
   mapDecisionOutput,
@@ -35,6 +36,8 @@ export interface InferenceRequest {
   clientRequestId: string
   locale: string
   placeKey: string | null
+  /** Recipient ids the user agreed to; the photo goes to nobody else. */
+  consentedProviders: readonly string[]
   /** Remaining client budget from `X-Billet-Deadline-Ms`, if sent. */
   deadlineMs: number | null
   /** Aborted when the client disconnects. */
@@ -89,6 +92,11 @@ export class InferenceService {
 
   get providerEnabled(): boolean {
     return this.provider.id !== 'disabled'
+  }
+
+  /** Everyone a photo may be sent to. */
+  get recipients(): DecisionRecipient[] {
+    return this.provider.recipient ? [this.provider.recipient] : []
   }
 
   async infer(userId: string, request: InferenceRequest): Promise<InferenceResponseDto> {
@@ -173,6 +181,9 @@ export class InferenceService {
     const settings = await this.users.getSettings(userId)
     if (!settings.suggestionsEnabled) return skipped('disabled', 'suggestions_disabled')
     if (!this.providerEnabled) return skipped('disabled', 'provider_disabled')
+    // The client may have asked about the provider that was configured before this one.
+    if (!this.recipients.some(({ id }) => request.consentedProviders.includes(id)))
+      return skipped('unavailable', 'consent_required')
 
     const budget = Math.min(request.deadlineMs ?? this.config.timeoutMs, this.config.timeoutMs)
     if (remaining(request, budget) < MIN_PROVIDER_BUDGET_MS)

@@ -64,12 +64,12 @@ struct SuggestionSettingsScreen: View {
                 hint: "Đọc hóa đơn ngay trên máy và dùng quy tắc của bạn để điền khoản chi.",
                 isOn: settings.suggestionsEnabled
             ) { value in Task { await store.save(SettingsPatch(suggestionsEnabled: value), \.suggestionsEnabled, value) } }
-            if engine.snapshot?.features.decision == true {
+            ForEach(engine.snapshot?.decisionProviders ?? [], id: \.id) { provider in
                 HintToggle(
-                    title: "Gửi ảnh cho AI",
-                    hint: "Gửi ảnh thu nhỏ, tên danh mục và lựa chọn cá nhân tới \(PhotoConsent.provider) để gợi ý danh mục. Tắt thì Billet không gửi ảnh cho AI.",
-                    isOn: settings.suggestionsEnabled && engine.allowsPhotos == true
-                ) { engine.answerConsent($0) }
+                    title: "Gửi ảnh cho \(provider.name)",
+                    hint: "Gửi ảnh thu nhỏ, tên danh mục và lựa chọn cá nhân tới dịch vụ AI này để gợi ý danh mục. Tắt thì Billet không gửi ảnh tới đây.",
+                    isOn: settings.suggestionsEnabled && engine.consents[provider.id] == true
+                ) { engine.answer(PhotoQuestion(providers: [provider]), $0) }
                 .disabled(!settings.suggestionsEnabled)
             }
             HintToggle(

@@ -37,6 +37,7 @@ describe('validateEnvironment', () => {
         EXPENSE_DECISION_MODEL: 'm',
         EXPENSE_DECISION_BASE_URL: 'https://gateway.example.test/v1',
         EXPENSE_DECISION_API_KEY: 'k',
+        EXPENSE_DECISION_RECIPIENT_NAME: 'Example',
       },
     ],
   ])('accepts decision provider configuration %p', (environment) => {
@@ -93,6 +94,15 @@ describe('validateEnvironment', () => {
         EXPENSE_DECISION_BASE_URL: 'https://gateway.example.test/v1',
       },
       'EXPENSE_DECISION_API_KEY',
+    ],
+    [
+      {
+        EXPENSE_DECISION_PROVIDER: 'openai-compatible',
+        EXPENSE_DECISION_MODEL: 'm',
+        EXPENSE_DECISION_BASE_URL: 'https://gateway.example.test/v1',
+        EXPENSE_DECISION_API_KEY: 'k',
+      },
+      'EXPENSE_DECISION_RECIPIENT_NAME',
     ],
     [
       {

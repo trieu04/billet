@@ -9,6 +9,7 @@ import {
 export class DisabledDecisionProvider implements DecisionProvider {
   readonly id = 'disabled'
   readonly model = 'none'
+  readonly recipient = null
   readonly limits: DecisionProvider['limits']
 
   constructor(maxImageBytes: number) {

@@ -33,11 +33,21 @@ export interface DecisionOutput {
   usage?: DecisionUsage
 }
 
+/** Who receives the photo. Clients name it when they ask the user and send the id back as consent. */
+export interface DecisionRecipient {
+  /** `^[a-z0-9-]{1,64}$`. Has to change whenever photos start going to someone else. */
+  id: string
+  /** Shown to the user, and named in the privacy policy. */
+  name: string
+}
+
 export interface DecisionProvider {
   /** Adapter or model-family identifier. Intentionally open so new adapters need no type change. */
   readonly id: string
   readonly model: string
   readonly limits: { maxImageBytes: number; maxChoices: number }
+  /** `null` when the adapter never sends a photo anywhere. */
+  readonly recipient: DecisionRecipient | null
   decide(input: DecisionInput, signal: AbortSignal): Promise<DecisionOutput>
 }
 

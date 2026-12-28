@@ -52,6 +52,11 @@ export class DecisionImageConfigDto {
   @ApiProperty() maxBytes: number
 }
 
+export class DecisionRecipientDto {
+  @ApiProperty({ pattern: '^[a-z0-9-]{1,64}$', example: 'google-ai-studio' }) id: string
+  @ApiProperty({ example: 'Google AI Studio' }) name: string
+}
+
 export class SuggestionFeaturesDto {
   @ApiProperty({ description: 'Photo suggestions are on for the account.' }) suggestions: boolean
   @ApiProperty({ description: 'Learning from saved expenses is on.' }) ruleLearning: boolean
@@ -74,5 +79,11 @@ export class SuggestionConfigResponseDto {
   defaultRules: SuggestionRuleDto[]
   @ApiProperty({ type: SuggestionThresholdsDto }) thresholds: SuggestionThresholdsDto
   @ApiProperty({ type: DecisionImageConfigDto }) decisionImage: DecisionImageConfigDto
+  @ApiProperty({
+    type: [DecisionRecipientDto],
+    description:
+      'Third parties a photo may be sent to; empty when no provider is configured. Clients ask the user about each one by name and ask again when an id they have no answer for appears.',
+  })
+  decisionProviders: DecisionRecipientDto[]
   @ApiProperty({ type: SuggestionFeaturesDto }) features: SuggestionFeaturesDto
 }

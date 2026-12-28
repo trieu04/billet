@@ -307,13 +307,23 @@ const privacy: Section[] = [
   {
     title: '6. Nhận diện ảnh và quyết định tự động',
     content: (
-      <p>
-        Khi tính năng nhận diện được bật và bạn gửi ảnh để phân tích, Billet có thể chuyển ảnh cần
-        thiết tới Google AI Studio để đề xuất số tiền, danh mục hoặc thông tin liên quan. Kết quả
-        chỉ là gợi ý, không tự động tạo giao dịch hoặc ghi đè dữ liệu bạn đã xác nhận. Bạn có thể bỏ
-        qua, sửa hoặc thay thế gợi ý trước khi lưu. Billet không đưa ra quyết định tự động có hiệu
-        lực pháp lý hoặc ảnh hưởng đáng kể tương tự đối với bạn.
-      </p>
+      <>
+        <p>
+          Khi tính năng nhận diện được bật và bạn đồng ý, Billet có thể chuyển bản thu nhỏ của ảnh,
+          tên các danh mục và lựa chọn cá nhân của bạn tới dịch vụ AI của bên thứ ba là Google AI
+          Studio hoặc OpenAI để nhận ra loại ảnh và gợi ý danh mục.
+        </p>
+        <p>
+          Ứng dụng nêu tên nhà cung cấp khi xin phép và hỏi lại khi có nhà cung cấp mới. Ảnh chỉ
+          được chuyển tới nhà cung cấp mà bạn đã đồng ý. Bạn có thể từ chối, hoặc rút lại sự đồng ý
+          trong Hồ sơ › Gợi ý tự động, mà vẫn dùng được các chức năng khác.
+        </p>
+        <p>
+          Kết quả chỉ là gợi ý, không tự động tạo giao dịch hoặc ghi đè dữ liệu bạn đã xác nhận. Bạn
+          có thể bỏ qua, sửa hoặc thay thế gợi ý trước khi lưu. Billet không đưa ra quyết định tự
+          động có hiệu lực pháp lý hoặc ảnh hưởng đáng kể tương tự đối với bạn.
+        </p>
+      </>
     ),
   },
   {
@@ -327,8 +337,8 @@ const privacy: Section[] = [
           </li>
           <li>Google hoặc Apple khi bạn chọn đăng nhập bằng tài khoản tương ứng.</li>
           <li>
-            Google AI Studio khi bạn chủ động dùng tính năng nhận diện và tính năng này được cấu
-            hình hoạt động.
+            Google AI Studio hoặc OpenAI khi tính năng nhận diện ảnh hoạt động và bạn đã đồng ý gửi
+            ảnh cho nhà cung cấp đó.
           </li>
           <li>Nhà cung cấp email để gửi mã xác minh và thông báo dịch vụ.</li>
           <li>
@@ -348,11 +358,11 @@ const privacy: Section[] = [
     title: '8. Chuyển dữ liệu ra nước ngoài',
     content: (
       <p>
-        Một số nhà cung cấp, bao gồm Google và Apple, có thể xử lý dữ liệu tại quốc gia hoặc vùng
-        lãnh thổ khác Việt Nam. Khi có chuyển dữ liệu cá nhân ra nước ngoài, chúng tôi áp dụng biện
-        pháp hợp đồng, kỹ thuật và hồ sơ đánh giá cần thiết theo pháp luật Việt Nam; giới hạn dữ
-        liệu theo mục đích; và yêu cầu mức bảo vệ phù hợp. Bạn có thể liên hệ để hỏi thêm về cơ chế
-        chuyển dữ liệu áp dụng cho tài khoản của mình.
+        Một số nhà cung cấp, bao gồm Google, Apple và OpenAI, có thể xử lý dữ liệu tại quốc gia hoặc
+        vùng lãnh thổ khác Việt Nam. Khi có chuyển dữ liệu cá nhân ra nước ngoài, chúng tôi áp dụng
+        biện pháp hợp đồng, kỹ thuật và hồ sơ đánh giá cần thiết theo pháp luật Việt Nam; giới hạn
+        dữ liệu theo mục đích; và yêu cầu mức bảo vệ phù hợp. Bạn có thể liên hệ để hỏi thêm về cơ
+        chế chuyển dữ liệu áp dụng cho tài khoản của mình.
       </p>
     ),
   },
@@ -485,6 +495,7 @@ export function TermsPage() {
       eyebrow="Pháp lý"
       title="Điều khoản sử dụng"
       intro="Thỏa thuận giữa bạn và Billet khi truy cập hoặc sử dụng Dịch vụ."
+      effectiveDate="30 tháng 10 năm 2026"
       sections={terms}
     />
   )
@@ -496,6 +507,7 @@ export function PrivacyPage() {
       eyebrow="Quyền riêng tư"
       title="Chính sách quyền riêng tư"
       intro="Thông tin về dữ liệu Billet xử lý, mục đích sử dụng và quyền kiểm soát của bạn."
+      effectiveDate="28 tháng 12 năm 2026"
       sections={privacy}
     />
   )
@@ -505,11 +517,13 @@ function LegalPage({
   eyebrow,
   title,
   intro,
+  effectiveDate,
   sections,
 }: {
   eyebrow: string
   title: string
   intro: string
+  effectiveDate: string
   sections: Section[]
 }) {
   return (
@@ -520,7 +534,7 @@ function LegalPage({
           <h1 className="mt-4 text-4xl font-black tracking-[-0.045em] sm:text-6xl">{title}</h1>
           <p className="mt-5 text-lg leading-8 text-[#62554c]">{intro}</p>
           <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm text-[#81736a]">
-            <span>Có hiệu lực từ ngày 30 tháng 10 năm 2026</span>
+            <span>Có hiệu lực từ ngày {effectiveDate}</span>
             <span>Đơn vị vận hành: Trương Quốc Triệu</span>
           </div>
           <div className="mt-12 grid gap-10 border-t border-[#251c17]/10 pt-10">

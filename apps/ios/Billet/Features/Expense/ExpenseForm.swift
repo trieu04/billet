@@ -38,6 +38,8 @@ struct ExpenseForm<Photo: View>: View {
     let saving: String?
     let saveLabel: String
     var initialField: ExpenseField?
+    /// True while a question covers the form; the keyboard would hide its buttons.
+    var isCovered = false
     let onSave: () -> Void
     @ViewBuilder let photo: Photo
 
@@ -73,9 +75,14 @@ struct ExpenseForm<Photo: View>: View {
         .canvas()
         .disabled(saving != nil)
         .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar }
-        .task {
+        .task(id: isCovered) {
+            guard !isCovered else {
+                focus = nil
+                return
+            }
             // Focus set before the cover has settled is dropped.
             try? await Task.sleep(for: .milliseconds(350))
+            guard !Task.isCancelled else { return }
             if initialField == .time { pickingTime = true } else { focus = initialField }
         }
         .onChange(of: error) { _, message in

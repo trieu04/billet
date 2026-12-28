@@ -37,6 +37,7 @@ type Behavior = (input: DecisionInput, signal: AbortSignal) => Promise<DecisionO
 class ScriptedProvider implements DecisionProvider {
   readonly id = 'fake'
   readonly model = 'scripted'
+  readonly recipient = { id: 'fake', name: 'Fake' }
   readonly limits = { maxImageBytes: 1_048_576, maxChoices: 64 }
   readonly signals: AbortSignal[] = []
   behavior: Behavior = async (input) => pick(input, 'Vé gửi xe')
@@ -134,6 +135,7 @@ describeWithDatabase('Photo expense suggestions (e2e, database)', () => {
       .field('clientRequestId', fields.clientRequestId ?? `req-${randomUUID()}`)
       .field('timezone', 'Asia/Ho_Chi_Minh')
       .field('locale', 'vi-VN')
+      .field('consentedProviders', fields.consentedProviders ?? 'fake')
     if (fields.placeKey) req.field('placeKey', fields.placeKey)
     if (fields.deadline) req.set('X-Billet-Deadline-Ms', fields.deadline)
     return req.attach('image', image, { filename: 'photo.jpg', contentType: 'image/jpeg' })
@@ -183,6 +185,7 @@ describeWithDatabase('Photo expense suggestions (e2e, database)', () => {
     form.set('clientRequestId', `req-${randomUUID()}`)
     form.set('timezone', 'Asia/Ho_Chi_Minh')
     form.set('locale', 'vi-VN')
+    form.set('consentedProviders', 'fake')
     form.set('image', new Blob([JPEG], { type: 'image/jpeg' }), 'photo.jpg')
     const client = new AbortController()
     const pending = fetch(`${baseUrl}/api/v1/expense-inferences`, {
@@ -229,6 +232,25 @@ describeWithDatabase('Photo expense suggestions (e2e, database)', () => {
     await infer(userA, { deadline: 'soon' }).expect(400)
   })
 
+  it('keeps the photo until the user agreed to the provider in use', async () => {
+    const calls = provider.signals.length
+    const other = await infer(userA, { consentedProviders: 'google-ai-studio' }).expect(200)
+    expect(other.body).toMatchObject({ status: 'unavailable', reason: 'consent_required' })
+    const older = await as(userA)
+      .post('/expense-inferences')
+      .field('clientRequestId', `req-${randomUUID()}`)
+      .field('timezone', 'Asia/Ho_Chi_Minh')
+      .field('locale', 'vi-VN')
+      .attach('image', JPEG, { filename: 'photo.jpg', contentType: 'image/jpeg' })
+      .expect(200)
+    expect(older.body).toMatchObject({ status: 'unavailable', reason: 'consent_required' })
+    expect(provider.signals).toHaveLength(calls)
+
+    await infer(userA, { consentedProviders: 'google-ai-studio,fake' }).expect(200)
+    expect(provider.signals).toHaveLength(calls + 1)
+    await infer(userA, { consentedProviders: 'Not an id' }).expect(400)
+  })
+
   it('returns disabled without calling the provider when suggestions are off', async () => {
     await as(userA).patch('/profile/settings').send({ suggestionsEnabled: false }).expect(200)
     const calls = provider.signals.length
@@ -263,6 +285,7 @@ describeWithDatabase('Photo expense suggestions (e2e, database)', () => {
       decisionCategory: 0.6,
     })
     expect(first.body.features).toMatchObject({ suggestions: true, decision: true })
+    expect(first.body.decisionProviders).toEqual([{ id: 'fake', name: 'Fake' }])
 
     await as(userA).get('/suggestion-config').set('If-None-Match', etag).expect(304)
     await as(userB).get('/suggestion-config').set('If-None-Match', etag).expect(200)

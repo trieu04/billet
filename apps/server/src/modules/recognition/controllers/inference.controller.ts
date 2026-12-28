@@ -59,7 +59,7 @@ export class InferenceController {
   @ApiOperation({
     summary: 'Suggest image type, category, and personal choice for a photo',
     description:
-      'Sends a compressed JPEG to the configured decision provider within the deadline and returns its selections from the server-built choice set. The image is not stored. Provider failures return 200 with `status: unavailable` and a `reason`; suggestions turned off return `status: disabled`. Repeating a `clientRequestId` returns the stored result.',
+      'Sends a compressed JPEG to the configured decision provider within the deadline and returns its selections from the server-built choice set. The image is not stored, and only goes to a provider listed in `consentedProviders`. Provider failures return 200 with `status: unavailable` and a `reason`; suggestions turned off return `status: disabled`. Repeating a `clientRequestId` returns the stored result.',
   })
   @ApiConsumes('multipart/form-data')
   @ApiBody({ type: CreateInferenceMultipartDto })
@@ -100,6 +100,7 @@ export class InferenceController {
         clientRequestId: body.clientRequestId,
         locale: body.locale,
         placeKey: body.placeKey ?? null,
+        consentedProviders: body.consentedProviders?.split(',') ?? [],
         deadlineMs,
         signal: disconnect.signal,
         receivedAt,

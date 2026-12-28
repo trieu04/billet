@@ -141,6 +141,12 @@ struct SuggestionChoice: Codable, Equatable {
     var merchantKey: String?
 }
 
+/// A third party the server may send photos to. The id changes when that is someone else.
+struct DecisionProvider: Codable, Hashable {
+    var id: String
+    var name: String
+}
+
 /// `GET /suggestion-config`. One malformed list entry is skipped instead of failing the whole.
 struct SuggestionSnapshot: Decodable, Equatable {
     var etag: String?
@@ -150,17 +156,19 @@ struct SuggestionSnapshot: Decodable, Equatable {
     var defaultRules: [SuggestionRule]
     var thresholds: SuggestionThresholds
     var decisionImage: DecisionImageConfig
+    /// Who may receive a photo; empty when nobody does.
+    var decisionProviders: [DecisionProvider]
     var features: SuggestionFeatures
 
     private enum CodingKeys: CodingKey {
-        case etag, imageTypes, choices, rules, defaultRules, thresholds, decisionImage, features
+        case etag, imageTypes, choices, rules, defaultRules, thresholds, decisionImage, decisionProviders, features
     }
 
     init(
         etag: String? = nil, imageTypes: [SuggestionImageType] = [], choices: [SuggestionChoice] = [],
         rules: [SuggestionRule] = [], defaultRules: [SuggestionRule] = [],
         thresholds: SuggestionThresholds = .init(), decisionImage: DecisionImageConfig,
-        features: SuggestionFeatures
+        decisionProviders: [DecisionProvider] = [], features: SuggestionFeatures
     ) {
         self.etag = etag
         self.imageTypes = imageTypes
@@ -169,6 +177,7 @@ struct SuggestionSnapshot: Decodable, Equatable {
         self.defaultRules = defaultRules
         self.thresholds = thresholds
         self.decisionImage = decisionImage
+        self.decisionProviders = features.decision ? decisionProviders : []
         self.features = features
     }
 
@@ -182,7 +191,11 @@ struct SuggestionSnapshot: Decodable, Equatable {
         defaultRules = try values.decode(Lossy<SuggestionRule>.self, forKey: .defaultRules).items
         thresholds = try values.decode(SuggestionThresholds.self, forKey: .thresholds)
         decisionImage = try values.decode(DecisionImageConfig.self, forKey: .decisionImage)
-        features = try values.decode(SuggestionFeatures.self, forKey: .features)
+        let features = try values.decode(SuggestionFeatures.self, forKey: .features)
+        self.features = features
+        // A server that does not say who receives the photo gets none.
+        let providers = try values.decodeIfPresent(Lossy<DecisionProvider>.self, forKey: .decisionProviders)?.items ?? []
+        decisionProviders = features.decision ? providers : []
     }
 
     private struct Lossy<Item: Decodable>: Decodable {
@@ -207,32 +220,38 @@ struct InferenceResult: Decodable, Equatable {
     enum Status: String, Decodable { case succeeded, unavailable, disabled }
     var id: String
     var status: Status
+    var reason: String?
     var imageType: InferenceChoice?
     var category: InferenceChoice?
     var personalChoice: InferenceChoice?
 
     init(
-        id: String, status: Status, imageType: InferenceChoice? = nil, category: InferenceChoice? = nil,
+        id: String, status: Status, reason: String? = nil, imageType: InferenceChoice? = nil, category: InferenceChoice? = nil,
         personalChoice: InferenceChoice? = nil
     ) {
         self.id = id
         self.status = status
+        self.reason = reason
         self.imageType = imageType
         self.category = category
         self.personalChoice = personalChoice
     }
 
-    private enum CodingKeys: CodingKey { case id, status, imageType, category, personalChoice }
+    private enum CodingKeys: CodingKey { case id, status, reason, imageType, category, personalChoice }
 
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         id = try values.decode(String.self, forKey: .id)
         status = try values.decode(Status.self, forKey: .status)
+        reason = try? values.decode(String.self, forKey: .reason)
         // A malformed guess is the same as no guess.
         imageType = try? values.decode(InferenceChoice.self, forKey: .imageType)
         category = try? values.decode(InferenceChoice.self, forKey: .category)
         personalChoice = try? values.decode(InferenceChoice.self, forKey: .personalChoice)
     }
+
+    /// The photo went nowhere: the server has moved to a provider the user has not agreed to.
+    var needsConsent: Bool { reason == "consent_required" }
 
     /// The model's category as a merge candidate, when it has one.
     func candidates(generation: Int) -> [SuggestionCandidate] {

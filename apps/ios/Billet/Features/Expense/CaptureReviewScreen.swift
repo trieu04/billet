@@ -36,7 +36,7 @@ struct CaptureReviewScreen: View {
                 amount: value(.amountMinor), caption: $caption, merchant: value(.merchant), time: time,
                 location: location, categoryID: categoryID, onCategory: { session.edit(.categoryId, $0) },
                 hints: hints, error: error, saving: stage, saveLabel: "Lưu chi tiêu",
-                initialField: .amount, onSave: save
+                initialField: .amount, isCovered: session.question != nil, onSave: save
             ) {
                 ZStack {
                     Theme.peach
@@ -77,8 +77,8 @@ struct CaptureReviewScreen: View {
             error = nil
             rememberMachineAmount()
         }
-        .sheet(isPresented: Binding(get: { session.needsConsent }, set: { _ in })) {
-            PhotoConsentSheet { suggestions.answerConsent($0) }
+        .sheet(item: Binding(get: { session.question }, set: { _ in })) { question in
+            PhotoConsentSheet(question: question) { suggestions.answer(question, $0) }
         }
         .alert("Thay bằng ảnh vừa chia sẻ?", isPresented: Binding(
             get: { arrivals.waiting != nil && draftState == .dirty }, set: { _ in })

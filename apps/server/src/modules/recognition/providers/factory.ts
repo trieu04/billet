@@ -34,12 +34,14 @@ export function createDecisionProvider(config: DecisionConfigValues): DecisionPr
         EXPENSE_DECISION_MODEL: config.model,
         EXPENSE_DECISION_BASE_URL: config.baseUrl,
         EXPENSE_DECISION_API_KEY: config.apiKey,
+        EXPENSE_DECISION_RECIPIENT_NAME: config.recipientName,
       })
       return new OpenAiCompatibleDecisionProvider({
         ...common,
         model: config.model,
         baseUrl: config.baseUrl,
         apiKey: config.apiKey,
+        recipientName: config.recipientName,
       })
   }
 }

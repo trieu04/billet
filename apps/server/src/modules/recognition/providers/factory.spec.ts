@@ -25,14 +25,40 @@ describe('createDecisionProvider', () => {
     expect(provider.limits.maxImageBytes).toBe(2048)
   })
 
+  const compatible = {
+    EXPENSE_DECISION_PROVIDER: 'openai-compatible',
+    EXPENSE_DECISION_MODEL: 'm',
+    EXPENSE_DECISION_BASE_URL: 'https://example.test/v1',
+    EXPENSE_DECISION_API_KEY: 'k',
+    EXPENSE_DECISION_RECIPIENT_NAME: 'Example',
+  }
+
   it('builds openai-compatible', () => {
-    const provider = build({
-      EXPENSE_DECISION_PROVIDER: 'openai-compatible',
-      EXPENSE_DECISION_MODEL: 'm',
-      EXPENSE_DECISION_BASE_URL: 'https://example.test/v1',
-      EXPENSE_DECISION_API_KEY: 'k',
+    expect(build(compatible)).toMatchObject({ id: 'openai-compatible', model: 'm' })
+  })
+
+  it('names who receives the photo', () => {
+    expect(build({}).recipient).toBeNull()
+    expect(
+      build({
+        EXPENSE_DECISION_PROVIDER: 'google-ai-studio',
+        EXPENSE_DECISION_MODEL: 'gemini-x',
+        EXPENSE_DECISION_GOOGLE_API_KEYS: 'a',
+      }).recipient,
+    ).toEqual({ id: 'google-ai-studio', name: 'Google AI Studio' })
+    expect(build(compatible).recipient).toEqual({
+      id: expect.stringMatching(/^openai-compatible-[0-9a-f]{12}$/),
+      name: 'Example',
     })
-    expect(provider).toMatchObject({ id: 'openai-compatible', model: 'm' })
+  })
+
+  it('changes the recipient id with the host or the name, not with the model or path', () => {
+    const id = (env: Record<string, string>) => build({ ...compatible, ...env }).recipient?.id
+    const original = id({})
+    expect(id({ EXPENSE_DECISION_MODEL: 'other' })).toBe(original)
+    expect(id({ EXPENSE_DECISION_BASE_URL: 'https://example.test/v2' })).toBe(original)
+    expect(id({ EXPENSE_DECISION_BASE_URL: 'https://elsewhere.test/v1' })).not.toBe(original)
+    expect(id({ EXPENSE_DECISION_RECIPIENT_NAME: 'Another' })).not.toBe(original)
   })
 
   it.each([
@@ -53,6 +79,7 @@ describe('readDecisionConfig', () => {
       model: '',
       baseUrl: '',
       apiKey: '',
+      recipientName: '',
       googleApiKeys: [],
       timeoutMs: 5000,
       maxImageBytes: 1_048_576,

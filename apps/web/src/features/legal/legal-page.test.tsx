@@ -36,11 +36,23 @@ describe('legal pages', () => {
     renderPage(<PrivacyPage />)
 
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Chính sách quyền riêng tư')
+    expect(screen.getByText('Có hiệu lực từ ngày 28 tháng 12 năm 2026')).toBeInTheDocument()
     expect(screen.getByText(/Billet không bán dữ liệu cá nhân/)).toBeInTheDocument()
     expect(
       screen.getByRole('heading', { name: '5. Phân tích, cải thiện sản phẩm và mô hình AI' }),
     ).toBeInTheDocument()
     expect(screen.getByText(/không dùng ảnh, chú thích hoặc dữ liệu tài chính/)).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: '10. Quyền của bạn' })).toBeInTheDocument()
+  })
+
+  it('names the AI providers that may receive photos', () => {
+    renderPage(<PrivacyPage />)
+
+    expect(
+      screen.getByText(/bên thứ ba là Google AI Studio hoặc OpenAI để nhận ra loại ảnh/),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(/Google AI Studio hoặc OpenAI khi tính năng nhận diện ảnh hoạt động/),
+    ).toBeInTheDocument()
   })
 })
