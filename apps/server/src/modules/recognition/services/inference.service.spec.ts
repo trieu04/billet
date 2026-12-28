@@ -3,13 +3,21 @@ import type { DecisionConfig } from '../../../configs/app.config'
 import type { UsersService } from '../../user/service'
 import type { ExpenseInferenceEntity } from '../entities/expense-inference.entity'
 import { DecisionProviderError, type DecisionProvider } from '../interface'
+import { DisabledDecisionProvider } from '../providers/disabled.provider'
 import { FakeDecisionProvider } from '../providers/fake.provider'
+import { GoogleAiStudioDecisionProvider } from '../providers/google-ai-studio.provider'
 import { assembleChoiceSet } from '../utils/choice-set'
 import type { ChoiceSetService } from './choice-set.service'
 import type { DecisionMetricsService } from './decision-metrics.service'
 import { InferenceService, type InferenceRequest } from './inference.service'
 
-const config = { timeoutMs: 5_000, maxImageBytes: 1_048_576 } as DecisionConfig
+const config = {
+  timeoutMs: 5_000,
+  maxImageBytes: 1_048_576,
+  baseUrl: 'https://example.test/v1',
+  recipientName: 'Example',
+  consentProviders: ['google-ai-studio', 'openai-compatible'],
+} as unknown as DecisionConfig
 const choiceSet = assembleChoiceSet({
   imageTypes: [{ key: 'parking_ticket', label: 'Vé gửi xe', description: null }],
   categories: [{ id: '2', label: 'Di chuyển' }],
@@ -193,6 +201,24 @@ describe('InferenceService', () => {
       expect(choiceSets.build).not.toHaveBeenCalled()
     },
   )
+
+  it('asks about the provider in use and the planned ones, and about nobody while it is off', () => {
+    const names = (provider: DecisionProvider) =>
+      setup(provider).service.recipients.map(({ name }) => name)
+    const google = new GoogleAiStudioDecisionProvider({
+      model: 'm',
+      apiKeys: ['k'],
+      maxImageBytes: 1,
+      maxChoices: 1,
+    })
+    expect(names(google)).toEqual(['Google AI Studio', 'Example'])
+    expect(names(new FakeDecisionProvider({ maxImageBytes: 1 }))).toEqual([
+      'AI thử nghiệm',
+      'Google AI Studio',
+      'Example',
+    ])
+    expect(names(new DisabledDecisionProvider(1))).toEqual([])
+  })
 
   it('sends the photo when one of the agreed providers is in use', async () => {
     const provider = new FakeDecisionProvider({ maxImageBytes: 1_048_576, output })

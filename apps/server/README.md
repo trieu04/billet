@@ -100,16 +100,17 @@ when the provider reports it. Nothing logs images, labels, or raw provider outpu
 
 Configuration (validated at startup; `.env.example` lists all of them):
 
-| Variable                           | Default    | Notes                                                                                          |
-| ---------------------------------- | ---------- | ---------------------------------------------------------------------------------------------- |
-| `EXPENSE_DECISION_PROVIDER`        | `disabled` | `disabled`, `fake`, `google-ai-studio`, `openai-compatible`. `fake` is rejected in production. |
-| `EXPENSE_DECISION_MODEL`           |            | Required for `google-ai-studio` and `openai-compatible`.                                       |
-| `EXPENSE_DECISION_BASE_URL`        |            | Required for `openai-compatible`; Chat Completions base URL such as `https://host/v1`.         |
-| `EXPENSE_DECISION_API_KEY`         |            | Required for `openai-compatible`; sent as a Bearer token.                                      |
-| `EXPENSE_DECISION_RECIPIENT_NAME`  |            | Required for `openai-compatible`; company that receives the photos, as users are told.         |
-| `EXPENSE_DECISION_GOOGLE_API_KEYS` |            | Required for `google-ai-studio`; comma-separated pool, rotated per request and on HTTP 429.    |
-| `EXPENSE_DECISION_TIMEOUT_MS`      | `5000`     | Integer between 500 and 30000.                                                                 |
-| `EXPENSE_DECISION_MAX_IMAGE_BYTES` | `1048576`  | Largest compressed image accepted, 1024 to 10485760.                                           |
+| Variable                             | Default    | Notes                                                                                                          |
+| ------------------------------------ | ---------- | -------------------------------------------------------------------------------------------------------------- |
+| `EXPENSE_DECISION_PROVIDER`          | `disabled` | `disabled`, `fake`, `google-ai-studio`, `openai-compatible`. `fake` is rejected in production.                 |
+| `EXPENSE_DECISION_MODEL`             |            | Required for `google-ai-studio` and `openai-compatible`.                                                       |
+| `EXPENSE_DECISION_BASE_URL`          |            | Required for `openai-compatible`; Chat Completions base URL such as `https://host/v1`.                         |
+| `EXPENSE_DECISION_API_KEY`           |            | Required for `openai-compatible`; sent as a Bearer token.                                                      |
+| `EXPENSE_DECISION_RECIPIENT_NAME`    |            | Required for `openai-compatible`; company that receives the photos, as users are told.                         |
+| `EXPENSE_DECISION_CONSENT_PROVIDERS` |            | Comma-separated `google-ai-studio`, `openai-compatible`: providers users are asked about before they are used. |
+| `EXPENSE_DECISION_GOOGLE_API_KEYS`   |            | Required for `google-ai-studio`; comma-separated pool, rotated per request and on HTTP 429.                    |
+| `EXPENSE_DECISION_TIMEOUT_MS`        | `5000`     | Integer between 500 and 30000.                                                                                 |
+| `EXPENSE_DECISION_MAX_IMAGE_BYTES`   | `1048576`  | Largest compressed image accepted, 1024 to 10485760.                                                           |
 
 Other adapters (`span-02`, `d1-ultra`, `jev`, `decider`, `gpt-luna-decision`) are added one by
 one in benchmark order; `DecisionProvider.id` is an open string for that reason.
@@ -121,6 +122,11 @@ Clients ask the user about each one and send the ids they agreed to as `consente
 `POST /expense-inferences`. A photo whose list does not contain the provider in use goes nowhere:
 the response is `unavailable` with reason `consent_required`. This includes clients that do not send
 the field, such as the current Expo app.
+
+`EXPENSE_DECISION_CONSENT_PROVIDERS` adds providers that are planned but not in use, so users answer
+for all of them at once. Agreeing to a planned provider does not release a photo to the one in use.
+`openai-compatible` needs its base URL and recipient name for this, but no model or key. Nobody is
+asked while `EXPENSE_DECISION_PROVIDER=disabled`.
 
 The id of an `openai-compatible` provider follows the host of its base URL and
 `EXPENSE_DECISION_RECIPIENT_NAME`, so changing either asks everyone again. To switch providers:

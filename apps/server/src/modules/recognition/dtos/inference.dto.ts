@@ -31,7 +31,7 @@ export class CreateInferenceDto {
 
   @ApiPropertyOptional({
     description:
-      'Comma-separated `decisionProviders` ids the user agreed to. The photo only goes to one of these; without a match the result is `unavailable` with reason `consent_required`.',
+      'Comma-separated `decisionProviders` ids the user agreed to. The photo only goes to the provider in use when it is one of these; otherwise the result is `unavailable` with reason `consent_required`.',
     example: 'google-ai-studio',
     pattern: CONSENTED_PROVIDERS_REGEX.source,
   })

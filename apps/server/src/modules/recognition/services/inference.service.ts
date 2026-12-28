@@ -28,6 +28,7 @@ import {
   toOutputSnapshot,
   type ChoiceSet,
 } from '../utils/choice-set'
+import { plannedRecipients } from '../providers/recipients'
 import { ChoiceSetService } from './choice-set.service'
 import { DecisionMetricsService } from './decision-metrics.service'
 
@@ -94,9 +95,12 @@ export class InferenceService {
     return this.provider.id !== 'disabled'
   }
 
-  /** Everyone a photo may be sent to. */
+  /** Everyone users are asked about: the provider in use and the planned ones; none while it is off. */
   get recipients(): DecisionRecipient[] {
-    return this.provider.recipient ? [this.provider.recipient] : []
+    const { recipient } = this.provider
+    if (!recipient) return []
+    const planned = plannedRecipients(this.config)
+    return planned.some(({ id }) => id === recipient.id) ? planned : [recipient, ...planned]
   }
 
   async infer(userId: string, request: InferenceRequest): Promise<InferenceResponseDto> {
@@ -181,8 +185,8 @@ export class InferenceService {
     const settings = await this.users.getSettings(userId)
     if (!settings.suggestionsEnabled) return skipped('disabled', 'suggestions_disabled')
     if (!this.providerEnabled) return skipped('disabled', 'provider_disabled')
-    // The client may have asked about the provider that was configured before this one.
-    if (!this.recipients.some(({ id }) => request.consentedProviders.includes(id)))
+    // Only the provider in use counts: the user may have agreed to a planned or a former one.
+    if (!request.consentedProviders.includes(this.provider.recipient?.id ?? ''))
       return skipped('unavailable', 'consent_required')
 
     const budget = Math.min(request.deadlineMs ?? this.config.timeoutMs, this.config.timeoutMs)

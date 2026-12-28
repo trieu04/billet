@@ -1,5 +1,10 @@
 import { registerAs, type ConfigType } from '@nestjs/config'
-import { DECISION_PROVIDER_IDS, type DecisionProviderId } from './environment'
+import {
+  CONSENT_PROVIDER_IDS,
+  DECISION_PROVIDER_IDS,
+  type ConsentProviderId,
+  type DecisionProviderId,
+} from './environment'
 
 export const appConfig = registerAs('app', () => ({
   nodeEnv: process.env.NODE_ENV ?? 'development',
@@ -86,6 +91,8 @@ export interface DecisionConfigValues {
   baseUrl: string
   apiKey: string
   recipientName: string
+  /** Asked about ahead of use, next to the provider in use. */
+  consentProviders: ConsentProviderId[]
   googleApiKeys: string[]
   timeoutMs: number
   maxImageBytes: number
@@ -93,6 +100,7 @@ export interface DecisionConfigValues {
 
 /** Read photo-suggestion decision settings from an environment map (already validated at startup). */
 export function readDecisionConfig(env: NodeJS.ProcessEnv): DecisionConfigValues {
+  const consent = parseList(env.EXPENSE_DECISION_CONSENT_PROVIDERS, '')
   const provider = env.EXPENSE_DECISION_PROVIDER?.trim() || 'disabled'
   return {
     provider: DECISION_PROVIDER_IDS.find((id) => id === provider) ?? 'disabled',
@@ -100,6 +108,7 @@ export function readDecisionConfig(env: NodeJS.ProcessEnv): DecisionConfigValues
     baseUrl: env.EXPENSE_DECISION_BASE_URL?.trim() ?? '',
     apiKey: env.EXPENSE_DECISION_API_KEY?.trim() ?? '',
     recipientName: env.EXPENSE_DECISION_RECIPIENT_NAME?.trim() ?? '',
+    consentProviders: CONSENT_PROVIDER_IDS.filter((id) => consent.includes(id)),
     googleApiKeys: parseList(env.EXPENSE_DECISION_GOOGLE_API_KEYS, ''),
     timeoutMs: Number(env.EXPENSE_DECISION_TIMEOUT_MS || 5_000),
     maxImageBytes: Number(env.EXPENSE_DECISION_MAX_IMAGE_BYTES || 1_048_576),

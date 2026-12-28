@@ -1,5 +1,6 @@
 import { readDecisionConfig } from '../../../configs/app.config'
 import { createDecisionProvider } from './factory'
+import { plannedRecipients } from './recipients'
 
 function build(env: Record<string, string>) {
   return createDecisionProvider(readDecisionConfig(env))
@@ -52,6 +53,18 @@ describe('createDecisionProvider', () => {
     })
   })
 
+  it('keeps the id of a planned provider once it is in use', () => {
+    const planned = plannedRecipients(
+      readDecisionConfig({
+        ...compatible,
+        EXPENSE_DECISION_PROVIDER: 'google-ai-studio',
+        EXPENSE_DECISION_CONSENT_PROVIDERS: 'openai-compatible, google-ai-studio',
+      }),
+    )
+    expect(planned.map(({ name }) => name)).toEqual(['Google AI Studio', 'Example'])
+    expect(planned[1]).toEqual(build(compatible).recipient)
+  })
+
   it('changes the recipient id with the host or the name, not with the model or path', () => {
     const id = (env: Record<string, string>) => build({ ...compatible, ...env }).recipient?.id
     const original = id({})
@@ -80,6 +93,7 @@ describe('readDecisionConfig', () => {
       baseUrl: '',
       apiKey: '',
       recipientName: '',
+      consentProviders: [],
       googleApiKeys: [],
       timeoutMs: 5000,
       maxImageBytes: 1_048_576,
