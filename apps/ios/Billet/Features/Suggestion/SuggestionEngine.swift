@@ -6,8 +6,8 @@ import Observation
 @MainActor @Observable
 final class SuggestionEngine {
     private(set) var snapshot: SuggestionSnapshot?
-    /// Whether photos may go to the AI provider; `nil` until the account has answered on this device.
-    private(set) var allowsPhotos: Bool?
+    /// The account's answers on this device to sending photos, by provider id.
+    private(set) var consents: [String: Bool] = [:]
     @ObservationIgnored private var userID: String?
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private weak var current: SuggestionSession?
@@ -26,7 +26,7 @@ final class SuggestionEngine {
         if self.userID != userID {
             self.userID = userID
             snapshot = (try? Data(contentsOf: file(userID))).flatMap(Self.decode)
-            allowsPhotos = PhotoConsent(defaults: defaults, userID: userID).isAllowed
+            consents = PhotoConsent(defaults: defaults, userID: userID).answers
         }
         await refresh()
     }
@@ -48,16 +48,16 @@ final class SuggestionEngine {
         current?.cancel()
         userID = nil
         snapshot = nil
-        allowsPhotos = nil
+        consents = [:]
         try? FileManager.default.removeItem(at: directory)
     }
 
     /// Remembers the answer and passes it to the photo that is waiting for it.
-    func answerConsent(_ allowed: Bool) {
+    func answer(_ question: PhotoQuestion, _ allowed: Bool) {
         guard let userID else { return }
-        PhotoConsent(defaults: defaults, userID: userID).save(allowed)
-        allowsPhotos = allowed
-        current?.answerConsent(allowed)
+        for provider in question.providers { consents[provider.id] = allowed }
+        PhotoConsent(defaults: defaults, userID: userID).save(consents)
+        current?.answer(question, allowed)
     }
 
     /// A session for a photo; it starts when the review screen shows the photo. The one before it
@@ -67,7 +67,7 @@ final class SuggestionEngine {
         generation += 1
         let session = SuggestionSession(
             generation: generation, photo: photo, capturedAt: capturedAt, snapshot: snapshot,
-            allowsPhoto: allowsPhotos, services: services)
+            consents: consents, services: services)
         current = session
         return session
     }
@@ -77,19 +77,24 @@ final class SuggestionEngine {
         return SuggestionServices(
             recognizeText: { await PhotoText.recognize($0) },
             compress: { await DecisionImage.compress($0, $1) },
-            decide: { image, placeKey, deadline in
-                try? await Self.requestInference(api, image: image, placeKey: placeKey, deadline: deadline)
+            decide: { [weak self] image, providers, placeKey, deadline in
+                let result = try? await Self.requestInference(
+                    api, image: image, providers: providers, placeKey: placeKey, deadline: deadline)
+                // Learn who the provider is now, to ask with the next photo.
+                if result?.needsConsent == true { Task { await self?.refresh() } }
+                return result
             },
             placeKey: { await PlaceReader.existingPlaceKey() })
     }
 
     nonisolated static func requestInference(
-        _ api: APIClient, image: Data, placeKey: String?, deadline: Duration
+        _ api: APIClient, image: Data, providers: [String], placeKey: String?, deadline: Duration
     ) async throws -> InferenceResult {
         var form = MultipartForm()
         form.field("clientRequestId", "photo-\(UUID().uuidString.lowercased())")
         form.field("timezone", TimeZone.current.identifier)
         form.field("locale", requestLocale(Locale.current.identifier(.bcp47)))
+        form.field("consentedProviders", providers.joined(separator: ","))
         if let placeKey { form.field("placeKey", placeKey) }
         form.file("image", name: "photo.jpg", contentType: "image/jpeg", image)
         let milliseconds = max(0, Int(deadline / .milliseconds(1)))

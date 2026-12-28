@@ -323,11 +323,13 @@ private final class Harness: @unchecked Sendable {
     let budget = Reply<Bool>(), placeTimeout = Reply<Bool>()
     var elapsed: TimeInterval = 0
     var sentPlace: String??
+    var sentProviders: [String]?
 
     func services() -> SuggestionServices {
         SuggestionServices(
             recognizeText: { _ in await self.ocr.wait() }, compress: { _, _ in await self.image.wait() },
-            decide: { _, place, _ in
+            decide: { _, providers, place, _ in
+                self.sentProviders = providers
                 self.sentPlace = .some(place)
                 return await self.decision.wait()
             },
@@ -348,25 +350,49 @@ struct PhotoConsentTests {
         func engine() -> SuggestionEngine {
             SuggestionEngine(api: api, directory: .temporaryDirectory.appending(path: suite), defaults: defaults)
         }
+        let google = PhotoQuestion(providers: [.google]), openAI = PhotoQuestion(providers: [.openAI])
         let first = engine()
-        first.answerConsent(true)
-        #expect(first.allowsPhotos == nil, "Nobody is signed in")
+        first.answer(google, true)
+        #expect(first.consents.isEmpty, "Nobody is signed in")
         await first.load(userID: "1")
-        #expect(first.allowsPhotos == nil)
-        first.answerConsent(true)
-        #expect(first.allowsPhotos == true)
+        #expect(first.consents.isEmpty)
+        first.answer(google, true)
+        first.answer(openAI, false)
+        #expect(first.consents == ["google": true, "openai": false])
         await first.load(userID: "2")
-        #expect(first.allowsPhotos == nil)
-        first.answerConsent(false)
+        #expect(first.consents.isEmpty)
+        first.answer(google, false)
         first.clear()
-        #expect(first.allowsPhotos == nil)
+        #expect(first.consents.isEmpty)
 
         let second = engine()
         await second.load(userID: "1")
-        #expect(second.allowsPhotos == true)
+        #expect(second.consents == ["google": true, "openai": false])
         await second.load(userID: "2")
-        #expect(second.allowsPhotos == false)
+        #expect(second.consents == ["google": false])
     }
+
+    @Test func readsWhoReceivesPhotos() throws {
+        func providers(_ field: String, decision: Bool = true) throws -> [DecisionProvider] {
+            let json = """
+                {"imageTypes":[],"choices":[],"rules":[],"defaultRules":[],\(field)
+                "thresholds":{"ocrAmount":0.8,"personalRule":0.7,"decisionCategory":0.6},
+                "decisionImage":{"maxEdgePx":1024,"quality":0.6,"retryQuality":0.45,"targetBytes":150000,"maxBytes":400000},
+                "features":{"suggestions":true,"ruleLearning":true,"location":false,"decision":\(decision)}}
+                """
+            return try JSONDecoder.billet.decode(SuggestionSnapshot.self, from: Data(json.utf8)).decisionProviders
+        }
+        let google = #""decisionProviders":[{"id":"google","name":"Google AI Studio"},{"id":"nameless"}],"#
+        #expect(try providers(google) == [.google])
+        #expect(try providers(google, decision: false).isEmpty)
+        #expect(try providers("").isEmpty, "An older server does not say")
+        #expect([DecisionProvider.google, .openAI].names == "Google AI Studio và OpenAI")
+    }
+}
+
+private extension DecisionProvider {
+    static let google = DecisionProvider(id: "google", name: "Google AI Studio")
+    static let openAI = DecisionProvider(id: "openai", name: "OpenAI")
 }
 
 @MainActor
@@ -379,15 +405,16 @@ struct SuggestionSessionTests {
         confidence: 0.8)
 
     private func session(
-        rules: [SuggestionRule] = [parkingRule], features: SuggestionFeatures = .init(suggestions: true), allowsPhoto: Bool? = true,
+        rules: [SuggestionRule] = [parkingRule], features: SuggestionFeatures = .init(suggestions: true),
+        providers: [DecisionProvider] = [.google], consents: [String: Bool] = ["google": true],
         waited: TimeInterval = 0
     ) -> SuggestionSession {
         let snapshot = SuggestionSnapshot(
             rules: rules, decisionImage: .init(maxEdgePx: 1024, quality: 0.6, retryQuality: 0.45, targetBytes: 150_000, maxBytes: 400_000),
-            features: features)
+            decisionProviders: providers, features: features)
         return SuggestionSession(
             generation: 1, photo: URL(filePath: "/photo.jpg"), capturedAt: harness.start.addingTimeInterval(-waited), snapshot: snapshot,
-            allowsPhoto: allowsPhoto, services: harness.services())
+            consents: consents, services: harness.services())
     }
 
     private func until(_ condition: () -> Bool) async {
@@ -425,10 +452,10 @@ struct SuggestionSessionTests {
     }
 
     @Test func keepsThePhotoUntilTheUserAgrees() async {
-        let session = session(allowsPhoto: nil)
-        #expect(!session.needsConsent)
+        let session = session(consents: [:])
+        #expect(session.question == nil)
         session.start()
-        #expect(session.needsConsent)
+        #expect(session.question == PhotoQuestion(providers: [.google]))
         harness.ocr.answer([OCRLine(text: "Tổng cộng 58.000")])
         await until { session.ocr == .done }
         await settle()
@@ -436,8 +463,8 @@ struct SuggestionSessionTests {
 
         // Reading the question took longer than the whole budget.
         harness.elapsed = 60
-        session.answerConsent(true)
-        #expect(!session.needsConsent && session.status == .active)
+        session.answer(PhotoQuestion(providers: [.google]), true)
+        #expect(session.question == nil && session.status == .active)
         harness.image.answer(Data([1]))
         harness.decision.answer(parking)
         await until { session.decision == .done }
@@ -446,38 +473,65 @@ struct SuggestionSessionTests {
     }
 
     @Test func readsOnTheDeviceAfterARefusal() async {
-        let session = session(allowsPhoto: nil)
+        let session = session(consents: [:])
         session.start()
-        session.answerConsent(false)
-        session.answerConsent(true)
+        session.answer(PhotoQuestion(providers: [.google]), false)
+        session.answer(PhotoQuestion(providers: [.google]), true)
         harness.ocr.answer([OCRLine(text: "Tổng cộng 58.000")])
         await until { session.ocr == .done && session.decision == .skipped }
         await settle()
-        #expect(!session.needsConsent && session.draft.values[.amountMinor] == "58000")
+        #expect(session.question == nil && session.draft.values[.amountMinor] == "58000")
         #expect(harness.image.calls == 0 && harness.decision.calls == 0)
         session.cancel()
     }
 
     @Test(arguments: [
-        (SuggestionFeatures(suggestions: true), false as Bool?),
-        (SuggestionFeatures(suggestions: true, decision: false), nil),
-        (SuggestionFeatures(suggestions: false), nil),
+        (SuggestionFeatures(suggestions: true), ["google": false]),
+        (SuggestionFeatures(suggestions: true, decision: false), [:]),
+        (SuggestionFeatures(suggestions: false), [:]),
     ])
-    func asksOnlyWhenAPhotoWouldBeSent(features: SuggestionFeatures, allowsPhoto: Bool?) async {
-        let session = session(features: features, allowsPhoto: allowsPhoto)
+    func asksOnlyWhenAPhotoWouldBeSent(features: SuggestionFeatures, consents: [String: Bool]) async {
+        let session = session(features: features, consents: consents)
         session.start()
         await settle()
-        #expect(!session.needsConsent && harness.image.calls == 0 && harness.decision.calls == 0)
+        #expect(session.question == nil && harness.image.calls == 0 && harness.decision.calls == 0)
+        session.cancel()
+    }
+
+    @Test(arguments: [(true, ["google", "openai"]), (false, ["google"])])
+    func asksAgainAboutANewProvider(allowed: Bool, sent: [String]) async {
+        let session = session(providers: [.google, .openAI])
+        session.start()
+        let question = PhotoQuestion(providers: [.openAI], allowed: [.google])
+        #expect(session.question == question)
+        harness.image.answer(Data([1]))
+        await settle()
+        #expect(harness.decision.calls == 0)
+        // An answer about someone else does not release the photo.
+        session.answer(PhotoQuestion(providers: [.google]), true)
+        #expect(session.question == question)
+        session.answer(question, allowed)
+        harness.decision.answer(parking)
+        await until { session.decision == .done }
+        #expect(harness.sentProviders == sent)
+        session.cancel()
+    }
+
+    @Test func ignoresTheConsentForAReplacedProvider() async {
+        let session = session(providers: [.openAI])
+        session.start()
+        await settle()
+        #expect(session.question == PhotoQuestion(providers: [.openAI]) && harness.image.calls == 0)
         session.cancel()
     }
 
     @Test func droppingThePhotoWithdrawsTheQuestion() async {
-        let session = session(allowsPhoto: nil)
+        let session = session(consents: [:])
         session.start()
         session.cancel()
-        session.answerConsent(true)
+        session.answer(PhotoQuestion(providers: [.google]), true)
         await settle()
-        #expect(!session.needsConsent && harness.image.calls == 0)
+        #expect(session.question == nil && harness.image.calls == 0)
     }
 
     @Test func readsASharedPhotoThatWaited() async {

@@ -1,24 +1,38 @@
 import SwiftUI
 
-/// An account's answer, on this device, to sending photos to the AI provider. Raise the version when
-/// the provider or what it receives changes, so that everyone is asked again.
+/// An account's answers, on this device, to sending photos to each AI provider the server names.
+/// Raise the version when what a provider receives changes, so that everyone is asked again.
 struct PhotoConsent {
-    /// The provider named in the privacy policy. It has to match the one the server uses.
-    static let provider = "Google AI Studio"
-    private static let version = 1
+    private static let version = 2
 
     var defaults: UserDefaults = .standard
     let userID: String
 
     private var key: String { "billet.photoConsent.v\(Self.version).\(userID)" }
-    /// `nil` until the user has answered.
-    var isAllowed: Bool? { defaults.object(forKey: key) as? Bool }
-    func save(_ allowed: Bool) { defaults.set(allowed, forKey: key) }
+    /// By provider id. A provider the user has not been asked about is missing.
+    var answers: [String: Bool] { defaults.dictionary(forKey: key) as? [String: Bool] ?? [:] }
+    func save(_ answers: [String: Bool]) { defaults.set(answers, forKey: key) }
 }
 
-/// Asks before the first photo leaves for the AI provider. Both answers are final until they are
+/// What the user is asked while a photo waits.
+struct PhotoQuestion: Identifiable, Equatable {
+    /// Providers without an answer; the answer covers all of them.
+    var providers: [DecisionProvider]
+    /// Providers the user allowed before, which keep receiving photos either way.
+    var allowed: [DecisionProvider] = []
+
+    var id: [String] { providers.map(\.id) }
+}
+
+extension [DecisionProvider] {
+    /// "Google AI Studio và OpenAI"
+    var names: String { map(\.name).formatted(.list(type: .and).locale(Locale(identifier: "vi_VN"))) }
+}
+
+/// Asks before the first photo leaves for an AI provider. Both answers are final until they are
 /// changed in the settings, so the sheet cannot be swiped away without one.
 struct PhotoConsentSheet: View {
+    let question: PhotoQuestion
     let answer: (Bool) -> Void
 
     var body: some View {
@@ -29,7 +43,7 @@ struct PhotoConsentSheet: View {
                     .frame(width: 84, height: 84).background(Theme.peach, in: .circle)
                     .accessibilityHidden(true)
                 Text("Gửi ảnh cho AI để gợi ý?").font(.title3.bold()).accessibilityAddTraits(.isHeader)
-                Text("Billet có thể gửi ảnh khoản chi tới \(PhotoConsent.provider), dịch vụ AI của Google, để nhận ra loại ảnh và gợi ý danh mục.")
+                Text("Billet có thể gửi ảnh khoản chi tới \(question.providers.names), dịch vụ AI của bên thứ ba, để nhận ra loại ảnh và gợi ý danh mục.")
                     .font(.subheadline).foregroundStyle(Theme.secondary)
                 VStack(alignment: .leading, spacing: 14) {
                     point(
@@ -40,7 +54,7 @@ struct PhotoConsentSheet: View {
                         "Vị trí, giờ chụp, số tiền bạn nhập và thông tin tài khoản.")
                     point(
                         "iphone", "Nếu không đồng ý",
-                        "Billet vẫn đọc hóa đơn ngay trên máy. Bạn đổi lại được trong Hồ sơ › Gợi ý tự động.")
+                        "\(refusal) Bạn đổi lại được trong Hồ sơ › Gợi ý tự động.")
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .multilineTextAlignment(.leading)
@@ -66,6 +80,12 @@ struct PhotoConsentSheet: View {
         .presentationDetents([.large])
         .presentationBackground(Theme.canvas)
         .interactiveDismissDisabled()
+    }
+
+    private var refusal: String {
+        question.allowed.isEmpty
+            ? "Billet vẫn đọc hóa đơn ngay trên máy."
+            : "Billet chỉ gửi ảnh tới \(question.allowed.names) như bạn đã cho phép."
     }
 
     private func point(_ symbol: String, _ title: String, _ text: String) -> some View {

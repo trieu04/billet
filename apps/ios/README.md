@@ -18,7 +18,7 @@ The simulator calls the API at `http://localhost:6701/api/v1`. Start the real se
 node Tools/mock-api.mjs
 ```
 
-The mock takes any username with the password `devt`, and keeps data until it stops. `GET /mock/reset` restores the sample data; `GET /mock/reset?empty` starts with no expenses.
+The mock takes any username with the password `devt`, and keeps data until it stops. `GET /mock/reset` restores the sample data; `GET /mock/reset?empty` starts with no expenses. `GET /mock/providers?id=openai&name=OpenAI` adds an AI provider.
 
 ## Configuration
 
@@ -31,7 +31,7 @@ Everything in `Config/*.xcconfig` ships inside the app, so never put secrets the
 | `APPLE_SIGN_IN_ENABLED`      | `YES` shows Sign in with Apple; the App ID needs the capability               |
 | `BILLET_ENTITLEMENTS`        | Entitlements file; use the one with Apple sign-in together with the row above |
 
-The app names Google AI Studio as the AI provider when it asks to send photos (`PhotoConsent.provider`). The server has to use the same provider (`EXPENSE_DECISION_PROVIDER=google-ai-studio`); when that changes, update the name and the privacy policy, and raise the consent version.
+The app asks before it sends photos to an AI provider. The server names the providers (`decisionProviders` in `GET /suggestion-config`), the app keeps one answer per provider and account, and asks again when a new one appears, so changing the provider needs no app release. Update the privacy policy before the server switches. When a provider starts to receive other data than the sheet lists, change the text and raise the version in `PhotoConsent`.
 
 Push needs a Firebase client file at `Config/GoogleService-Info.plist` (ignored) or a path in `GOOGLE_SERVICE_INFO_PLIST`. Without it the app builds and reports push as unavailable.
 

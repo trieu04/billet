@@ -60,6 +60,7 @@ function reset(empty) {
     media: new Map(),
     exports: [],
     inferences: 0,
+    providers: [{ id: 'google-ai-studio', name: 'Google AI Studio' }],
     choices: [
       {
         id: '4',
@@ -438,6 +439,7 @@ const routes = {
       targetBytes: 150_000,
       maxBytes: 400_000,
     },
+    decisionProviders: state.providers,
     features: {
       suggestions: state.settings.suggestionsEnabled,
       ruleLearning: true,
@@ -445,8 +447,11 @@ const routes = {
       decision: true,
     },
   }),
-  'POST /expense-inferences': () => {
+  'POST /expense-inferences': ({ raw }) => {
     state.inferences += 1
+    const agreed = raw.toString('latin1').match(/name="consentedProviders"\r\n\r\n([^\r]*)/)?.[1]
+    if (!state.providers.some(({ id }) => agreed?.split(',').includes(id)))
+      return { id: state.nextId(), status: 'unavailable', reason: 'consent_required' }
     return {
       id: state.nextId(),
       status: 'succeeded',
@@ -491,6 +496,11 @@ createServer(async (request, response) => {
   // Test control, outside the API's own paths.
   if (url.pathname === '/mock/reset') {
     reset(url.searchParams.has('empty'))
+    return reply(204)
+  }
+  // Name an AI provider as `?id=openai&name=OpenAI`, next to the others.
+  if (url.pathname === '/mock/providers') {
+    state.providers.push(Object.fromEntries(url.searchParams))
     return reply(204)
   }
   // How many photos were sent for a suggestion.
