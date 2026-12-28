@@ -40,3 +40,18 @@ uploads and generated exports are excluded from Git and the Docker build context
 The ten sample photographs are cropped development fixtures sourced from
 [Unsplash](https://unsplash.com/license). Their source photo identifiers are
 preserved in `sources.md`.
+
+## Store review demo account
+
+App Review needs an account on the production server with a few expenses. Create one, or fill an
+empty existing one, through the public API:
+
+```sh
+node data/sample/seed-demo.mjs
+```
+
+The script asks for an email address, a password, and the code sent to that address, and stores
+none of them. It then saves about 20 expenses from the last seven weeks with the sample photographs, sets
+two budget limits, and checks the endpoints the iOS app depends on. An account that already has
+expenses is only checked. Use `--api http://localhost:6701/api/v1` to target a local server. Never
+use the `devt` development account for review.
