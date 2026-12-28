@@ -20,7 +20,8 @@ struct SuggestionServices {
 }
 
 /// Suggestions for one photo. Text recognition, the decision request and the place key run side by
-/// side and feed one draft, within a budget counted from the moment the photo exists.
+/// side and feed one draft, within a budget counted from the moment the photo exists. The decision
+/// request is the only thing that sends the photo to the AI provider, and it needs consent.
 @MainActor @Observable
 final class SuggestionSession {
     static let budget = 8.0
@@ -40,6 +41,8 @@ final class SuggestionSession {
     private(set) var ocr: Branch = .idle
     private(set) var decision: Branch = .idle
     private(set) var location: Branch = .idle
+    /// True while the photo waits for the user's word on sending it to the AI provider.
+    private(set) var needsConsent = false
 
     /// True for a real photo, whose provenance is saved with the expense.
     @ObservationIgnored let hasPhoto: Bool
@@ -47,18 +50,24 @@ final class SuggestionSession {
     @ObservationIgnored private let capturedAt: Date
     @ObservationIgnored private let snapshot: SuggestionSnapshot?
     @ObservationIgnored private let services: SuggestionServices
+    @ObservationIgnored private let gate = PlaceGate()
+    @ObservationIgnored private var allowsPhoto: Bool?
+    @ObservationIgnored private var budgetStart: Date
     @ObservationIgnored private var started = false
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
     @ObservationIgnored private var lastContext: RuleContext?
 
+    /// `allowsPhoto` is `nil` while the user has not been asked; the session then waits for the answer.
     init(
         generation: Int = 0, photo: URL?, capturedAt: Date, snapshot: SuggestionSnapshot?,
-        services: SuggestionServices
+        allowsPhoto: Bool? = nil, services: SuggestionServices
     ) {
         self.photo = photo
         hasPhoto = photo != nil
         self.capturedAt = capturedAt
+        budgetStart = capturedAt
         self.snapshot = snapshot
+        self.allowsPhoto = allowsPhoto
         self.services = services
         draft = SuggestionDraft(generation: generation, captureTime: capturedAt)
     }
@@ -85,21 +94,38 @@ final class SuggestionSession {
     func start() {
         guard !started, status == .active else { return }
         started = true
-        let remaining = Self.budget - services.now().timeIntervalSince(capturedAt)
         guard let photo, let snapshot, snapshot.features.suggestions, remaining > 0 else {
             stop(.ended)
             return
         }
-        let services = services
+        applyRules()
+        runLocation(snapshot)
+        tasks.append(Task { [weak self] in await self?.runOCR(photo) })
+        if snapshot.features.decision, allowsPhoto == nil {
+            needsConsent = true
+        } else {
+            runBudget(photo, snapshot)
+        }
+    }
+
+    /// Reading the question takes longer than the budget, which therefore starts with the answer.
+    func answerConsent(_ allowed: Bool) {
+        guard needsConsent, let photo, let snapshot else { return }
+        needsConsent = false
+        allowsPhoto = allowed
+        budgetStart = services.now()
+        runBudget(photo, snapshot)
+    }
+
+    private var remaining: Double { Self.budget - services.now().timeIntervalSince(budgetStart) }
+
+    private func runBudget(_ photo: URL, _ snapshot: SuggestionSnapshot) {
+        let services = services, remaining = remaining
         tasks.append(Task { [weak self] in
             await services.sleep(.seconds(remaining))
             if !Task.isCancelled { self?.stop(.ended) }
         })
-        applyRules()
-        let gate = PlaceGate()
-        runLocation(snapshot, gate)
-        tasks.append(Task { [weak self] in await self?.runOCR(photo) })
-        tasks.append(Task { [weak self] in await self?.runDecision(photo, snapshot, gate) })
+        tasks.append(Task { [weak self] in await self?.runDecision(photo, snapshot) })
     }
 
     /// The expense was saved: stop accepting results.
@@ -110,6 +136,7 @@ final class SuggestionSession {
     private func stop(_ next: Status) {
         guard status == .active else { return }
         status = next
+        needsConsent = false
         tasks.forEach { $0.cancel() }
         tasks = []
         func settle(_ branch: Branch) -> Branch { branch == .pending || branch == .idle ? .skipped : branch }
@@ -143,7 +170,8 @@ final class SuggestionSession {
         ocr = .done
     }
 
-    private func runLocation(_ snapshot: SuggestionSnapshot, _ gate: PlaceGate) {
+    private func runLocation(_ snapshot: SuggestionSnapshot) {
+        let gate = gate
         guard snapshot.features.location else {
             location = .skipped
             gate.open(nil)
@@ -169,8 +197,8 @@ final class SuggestionSession {
         })
     }
 
-    private func runDecision(_ photo: URL, _ snapshot: SuggestionSnapshot, _ gate: PlaceGate) async {
-        guard snapshot.features.decision else {
+    private func runDecision(_ photo: URL, _ snapshot: SuggestionSnapshot) async {
+        guard snapshot.features.decision, allowsPhoto == true else {
             decision = .skipped
             return
         }
@@ -179,7 +207,7 @@ final class SuggestionSession {
         let place = await gate.value()
         let image = await compressed
         guard status == .active else { return }
-        let remaining = Self.budget - services.now().timeIntervalSince(capturedAt)
+        let remaining = remaining
         guard let image, remaining >= Self.minimumDecisionBudget else {
             decision = .failed
             return

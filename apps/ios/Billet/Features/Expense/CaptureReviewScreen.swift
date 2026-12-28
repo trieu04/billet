@@ -8,6 +8,7 @@ struct CaptureReviewScreen: View {
     @Environment(CaptureFlow.self) private var flow
     @Environment(CategoryStore.self) private var categories
     @Environment(ShareArrivals.self) private var arrivals
+    @Environment(SuggestionEngine.self) private var suggestions
     @State private var caption = ""
     @State private var location = LocationField()
     @State private var image: UIImage?
@@ -75,6 +76,9 @@ struct CaptureReviewScreen: View {
         .onChange(of: draft.values[.amountMinor]) { _, _ in
             error = nil
             rememberMachineAmount()
+        }
+        .sheet(isPresented: Binding(get: { session.needsConsent }, set: { _ in })) {
+            PhotoConsentSheet { suggestions.answerConsent($0) }
         }
         .alert("Thay bằng ảnh vừa chia sẻ?", isPresented: Binding(
             get: { arrivals.waiting != nil && draftState == .dirty }, set: { _ in })

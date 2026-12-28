@@ -59,6 +59,7 @@ function reset(empty) {
     categoryLimits: empty ? {} : { 1: 2_500_000, 2: 400_000 },
     media: new Map(),
     exports: [],
+    inferences: 0,
     choices: [
       {
         id: '4',
@@ -441,9 +442,19 @@ const routes = {
       suggestions: state.settings.suggestionsEnabled,
       ruleLearning: true,
       location: false,
-      decision: false,
+      decision: true,
     },
   }),
+  'POST /expense-inferences': () => {
+    state.inferences += 1
+    return {
+      id: state.nextId(),
+      status: 'succeeded',
+      imageType: null,
+      category: { id: state.categories[1].id, confidence: 0.9 },
+      personalChoice: null,
+    }
+  },
 }
 for (const [path, name] of [
   ['/decision-choices', 'choices'],
@@ -482,6 +493,8 @@ createServer(async (request, response) => {
     reset(url.searchParams.has('empty'))
     return reply(204)
   }
+  // How many photos were sent for a suggestion.
+  if (url.pathname === '/mock/inferences') return reply(200, String(state.inferences))
   try {
     const path = url.pathname.replace(BASE, '')
     const picture = path.match(/^\/media\/(\d+)\/content$/)

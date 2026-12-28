@@ -34,6 +34,7 @@ struct RegisterScreen: View {
                     label: "Mật khẩu", placeholder: "Mật khẩu (chữ hoa, chữ thường và số)", text: $password,
                     isSecure: true)
                     .textContentType(.newPassword)
+                LegalNote()
             }
             FormError(message: action.error)
             Button(codeSent ? "Xác nhận & đăng ký" : "Gửi mã xác nhận", action: submit)

@@ -61,9 +61,17 @@ struct SuggestionSettingsScreen: View {
         return Section {
             HintToggle(
                 title: "Gợi ý từ ảnh",
-                hint: "Đọc hóa đơn ngay trên máy và gửi một ảnh thu nhỏ để gợi ý loại ảnh, danh mục. Tắt thì Billet không gửi ảnh để gợi ý.",
+                hint: "Đọc hóa đơn ngay trên máy và dùng quy tắc của bạn để điền khoản chi.",
                 isOn: settings.suggestionsEnabled
             ) { value in Task { await store.save(SettingsPatch(suggestionsEnabled: value), \.suggestionsEnabled, value) } }
+            if engine.snapshot?.features.decision == true {
+                HintToggle(
+                    title: "Gửi ảnh cho AI",
+                    hint: "Gửi ảnh thu nhỏ, tên danh mục và lựa chọn cá nhân tới \(PhotoConsent.provider) để gợi ý danh mục. Tắt thì Billet không gửi ảnh cho AI.",
+                    isOn: settings.suggestionsEnabled && engine.allowsPhotos == true
+                ) { engine.answerConsent($0) }
+                .disabled(!settings.suggestionsEnabled)
+            }
             HintToggle(
                 title: "Học từ lịch sử", hint: "Tạo lựa chọn và quy tắc từ các khoản chi bạn đã lưu.", isOn: settings.ruleLearningEnabled
             ) { value in Task { await store.save(SettingsPatch(ruleLearningEnabled: value), \.ruleLearningEnabled, value) } }

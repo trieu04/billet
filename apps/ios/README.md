@@ -31,6 +31,8 @@ Everything in `Config/*.xcconfig` ships inside the app, so never put secrets the
 | `APPLE_SIGN_IN_ENABLED`      | `YES` shows Sign in with Apple; the App ID needs the capability               |
 | `BILLET_ENTITLEMENTS`        | Entitlements file; use the one with Apple sign-in together with the row above |
 
+The app names Google AI Studio as the AI provider when it asks to send photos (`PhotoConsent.provider`). The server has to use the same provider (`EXPENSE_DECISION_PROVIDER=google-ai-studio`); when that changes, update the name and the privacy policy, and raise the consent version.
+
 Push needs a Firebase client file at `Config/GoogleService-Info.plist` (ignored) or a path in `GOOGLE_SERVICE_INFO_PLIST`. Without it the app builds and reports push as unavailable.
 
 The bundle ID is `vn.devt.billet`, the same as the Expo app: installing one replaces the other. Sharing uses the App Group `group.vn.devt.billet`, which both the app and `BilletShare` need when signing.
@@ -64,4 +66,5 @@ The camera, push, Face ID, Google and Apple sign-in, and the Share Extension nee
 - Real dark mode, following the system or set in the profile.
 - Amounts in currencies with minor units, such as USD, are shown in major units; Expo shows the raw minor amount.
 - iPhone only, while the Expo configuration allows iPad.
+- Photos go to the AI provider only after the user agrees, and the profile links to the privacy policy and terms.
 - The development-only map spike screen is not ported.

@@ -7,21 +7,23 @@ struct AuthLayout<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Wordmark(height: 34).padding(.bottom, 20)
-                Text(title).font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
-                if let subtitle { Text(subtitle).font(.body).foregroundStyle(Theme.secondary) }
-                content
+        GeometryReader { area in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    Wordmark(height: 34).padding(.bottom, 20)
+                    Text(title).font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
+                    if let subtitle { Text(subtitle).font(.body).foregroundStyle(Theme.secondary) }
+                    content
+                }
+                .foregroundStyle(Theme.text)
+                .frame(maxWidth: 440, alignment: .leading)
+                .padding(24)
+                // Centred when it fits; large text makes it taller and scrolls instead of being cut off.
+                .frame(maxWidth: .infinity, minHeight: area.size.height * 0.92)
             }
-            .foregroundStyle(Theme.text)
-            .frame(maxWidth: 440, alignment: .leading)
-            .padding(24)
-            .frame(maxWidth: .infinity)
-            .containerRelativeFrame(.vertical, alignment: .center) { height, _ in height * 0.92 }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollDismissesKeyboard(.interactively)
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .scrollDismissesKeyboard(.interactively)
         .background(alignment: .top) {
             LinearGradient(colors: [Theme.peach, Theme.canvas], startPoint: .top, endPoint: .bottom)
                 .frame(height: 320)
@@ -64,6 +66,26 @@ struct AuthField: View {
         .frame(minHeight: 54)
         .background(Theme.card, in: .rect(cornerRadius: 18, style: .continuous))
         .overlay { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Theme.line) }
+    }
+}
+
+/// What creating an account means, with the pages to read first.
+struct LegalNote: View {
+    private static let text: AttributedString = {
+        func link(_ title: String, _ url: URL) -> AttributedString {
+            var link = AttributedString(title)
+            link.link = url
+            link.underlineStyle = .single
+            return link
+        }
+        return AttributedString("Khi tạo tài khoản, bạn xác nhận từ đủ 16 tuổi và đồng ý với ")
+            + link("Điều khoản sử dụng", LegalPage.terms) + AttributedString(" cùng ")
+            + link("Chính sách quyền riêng tư", LegalPage.privacy) + AttributedString(".")
+    }()
+
+    var body: some View {
+        Text(Self.text).font(.footnote).foregroundStyle(Theme.secondary).tint(Theme.link)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

@@ -46,6 +46,8 @@ struct ProfileScreen: View {
                 .tint(Theme.coral)
                 .disabled(!lock.isAvailable && !lock.isEnabled)
                 link("Xuất dữ liệu", "square.and.arrow.up") { router.openSettings(.export) }
+                page("Chính sách quyền riêng tư", "hand.raised", LegalPage.privacy)
+                page("Điều khoản sử dụng", "doc.text", LegalPage.terms)
                 link("Về Billet", "info.circle") { router.openSettings(.about) }
             } header: {
                 Text("Riêng tư và dữ liệu")
@@ -190,6 +192,22 @@ struct ProfileScreen: View {
                 chevron
             }
         }
+    }
+
+    private func page(_ title: String, _ symbol: String, _ url: URL) -> some View {
+        Link(destination: url) {
+            HStack {
+                Label {
+                    Text(title).foregroundStyle(Theme.text)
+                } icon: {
+                    Image(systemName: symbol).foregroundStyle(Theme.link)
+                }
+                Spacer()
+                Image(systemName: "arrow.up.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.secondary)
+                    .accessibilityHidden(true)
+            }
+        }
+        .accessibilityHint("Mở trong trình duyệt")
     }
 
     private static func currencyName(_ code: String) -> String {

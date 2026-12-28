@@ -7,7 +7,7 @@ final class BilletUITests: XCTestCase {
 
     override func setUp() async throws { continueAfterFailure = false }
 
-    private func launch(emptyAccount: Bool = false) async throws {
+    private func launch(emptyAccount: Bool = false, signIn: Bool = true) async throws {
         let reset = URL(string: "http://localhost:6701/mock/reset" + (emptyAccount ? "?empty" : ""))!
         do {
             _ = try await URLSession.shared.data(from: reset)
@@ -19,6 +19,7 @@ final class BilletUITests: XCTestCase {
         let name = app.textFields["identifier"]
         XCTAssertTrue(name.waitForExistence(timeout: 15))
         snap("login")
+        guard signIn else { return }
         name.tap()
         name.typeText("devt")
         app.secureTextFields["password"].tap()
@@ -106,6 +107,70 @@ final class BilletUITests: XCTestCase {
         XCTAssertFalse(button(startingWith: "Trà đá").waitForExistence(timeout: 1))
     }
 
+    func testRegistrationNamesTheTerms() async throws {
+        try await launch(signIn: false)
+        find(button(containing: "Đăng ký")).tap()
+        find(app.links["Chính sách quyền riêng tư"])
+        find(app.links["Điều khoản sử dụng"])
+        snap("register")
+    }
+
+    /// How many photos the API received for a suggestion.
+    private func photosSent() async throws -> Int {
+        let (data, _) = try await URLSession.shared.data(from: URL(string: "http://localhost:6701/mock/inferences")!)
+        return try XCTUnwrap(Int(String(decoding: data, as: UTF8.self)))
+    }
+
+    private func pickPhoto() {
+        find(button("Chọn ảnh từ thư viện")).tap()
+        // The identifier the system picker gives its photos.
+        let photo = app.images["PXGGridLayout-Info"].firstMatch
+        XCTAssertTrue(photo.waitForExistence(timeout: 20), "The photo library is empty")
+        photo.tap()
+    }
+
+    func testPhotosStayUntilTheUserAgrees() async throws {
+        try await launch()
+        press(button("capture"), toShow: button("Chọn ảnh từ thư viện"))
+        pickPhoto()
+        let allow = find(button("Cho phép gửi ảnh"))
+        find(app.links["Chính sách quyền riêng tư"])
+        snap("photo-consent")
+        sleep(2)
+        var sent = try await photosSent()
+        XCTAssertEqual(sent, 0)
+        button("Không gửi ảnh").tap()
+        XCTAssertTrue(allow.waitForNonExistence(timeout: 5))
+        find(app.textFields["amount"])
+        sleep(2)
+        snap("review-without-ai")
+        sent = try await photosSent()
+        XCTAssertEqual(sent, 0)
+
+        // The answer holds for the next photo and can be changed in the settings.
+        button("Tùy chọn thoát").tap()
+        find(button("Bỏ và về Nhật ký")).tap()
+        press(app.buttons["account"], toShow: button(containing: "Minh Anh"))
+        let suggestions = button(startingWith: "Gợi ý tự động")
+        scroll(to: suggestions)
+        suggestions.tap()
+        let toggle = find(app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", "Gửi ảnh cho AI")).firstMatch)
+        XCTAssertEqual(toggle.value as? String, "0")
+        toggle.switches.firstMatch.tap()
+        XCTAssertEqual(toggle.value as? String, "1")
+        snap("suggestions-ai")
+        for _ in 0..<2 { app.navigationBars.buttons.firstMatch.tap() }
+
+        press(button("capture"), toShow: button("Chọn ảnh từ thư viện"))
+        pickPhoto()
+        find(app.textFields["amount"])
+        sleep(3)
+        XCTAssertFalse(allow.exists)
+        sent = try await photosSent()
+        XCTAssertEqual(sent, 1)
+        snap("review-with-ai")
+    }
+
     func testBrowseSearchAndStatistics() async throws {
         try await launch()
         find(button("capture"))
@@ -175,6 +240,8 @@ final class BilletUITests: XCTestCase {
             }
             find(app.navigationBars[row].buttons.firstMatch).tap()
         }
+        scroll(to: app.links["Điều khoản sử dụng"])
+        find(app.links["Chính sách quyền riêng tư"])
         snap("profile-more")
         app.swipeDown()
         let suggestions = button(startingWith: "Gợi ý tự động")

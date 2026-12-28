@@ -89,6 +89,8 @@ struct LoginScreen: View {
                 .clipShape(.capsule)
                 .disabled(action.isBusy)
             }
+            // Signing in this way creates the account when there is none.
+            LegalNote()
         }
     }
 

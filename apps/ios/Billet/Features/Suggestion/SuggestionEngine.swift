@@ -6,14 +6,18 @@ import Observation
 @MainActor @Observable
 final class SuggestionEngine {
     private(set) var snapshot: SuggestionSnapshot?
+    /// Whether photos may go to the AI provider; `nil` until the account has answered on this device.
+    private(set) var allowsPhotos: Bool?
     @ObservationIgnored private var userID: String?
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private weak var current: SuggestionSession?
     @ObservationIgnored private let api: APIClient
     @ObservationIgnored private let directory: URL
+    @ObservationIgnored private let defaults: UserDefaults
 
-    init(api: APIClient, directory: URL? = nil) {
+    init(api: APIClient, directory: URL? = nil, defaults: UserDefaults = .standard) {
         self.api = api
+        self.defaults = defaults
         self.directory = directory ?? URL.applicationSupportDirectory.appending(path: "suggestion-config")
     }
 
@@ -22,6 +26,7 @@ final class SuggestionEngine {
         if self.userID != userID {
             self.userID = userID
             snapshot = (try? Data(contentsOf: file(userID))).flatMap(Self.decode)
+            allowsPhotos = PhotoConsent(defaults: defaults, userID: userID).isAllowed
         }
         await refresh()
     }
@@ -43,7 +48,16 @@ final class SuggestionEngine {
         current?.cancel()
         userID = nil
         snapshot = nil
+        allowsPhotos = nil
         try? FileManager.default.removeItem(at: directory)
+    }
+
+    /// Remembers the answer and passes it to the photo that is waiting for it.
+    func answerConsent(_ allowed: Bool) {
+        guard let userID else { return }
+        PhotoConsent(defaults: defaults, userID: userID).save(allowed)
+        allowsPhotos = allowed
+        current?.answerConsent(allowed)
     }
 
     /// A session for a photo; it starts when the review screen shows the photo. The one before it
@@ -53,7 +67,7 @@ final class SuggestionEngine {
         generation += 1
         let session = SuggestionSession(
             generation: generation, photo: photo, capturedAt: capturedAt, snapshot: snapshot,
-            services: services)
+            allowsPhoto: allowsPhotos, services: services)
         current = session
         return session
     }

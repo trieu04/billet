@@ -337,6 +337,39 @@ private final class Harness: @unchecked Sendable {
 }
 
 @MainActor
+struct PhotoConsentTests {
+    /// Nothing listens here, so the engine only has what is on the device.
+    private let api = APIClient(baseURL: URL(string: "http://127.0.0.1:9/api/v1")!, tokens: KeychainTokenStore(keychain: Keychain(service: "vn.devt.billet.tests")))
+
+    @Test func remembersTheAnswerOfEachAccount() async throws {
+        let suite = "photo-consent-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        func engine() -> SuggestionEngine {
+            SuggestionEngine(api: api, directory: .temporaryDirectory.appending(path: suite), defaults: defaults)
+        }
+        let first = engine()
+        first.answerConsent(true)
+        #expect(first.allowsPhotos == nil, "Nobody is signed in")
+        await first.load(userID: "1")
+        #expect(first.allowsPhotos == nil)
+        first.answerConsent(true)
+        #expect(first.allowsPhotos == true)
+        await first.load(userID: "2")
+        #expect(first.allowsPhotos == nil)
+        first.answerConsent(false)
+        first.clear()
+        #expect(first.allowsPhotos == nil)
+
+        let second = engine()
+        await second.load(userID: "1")
+        #expect(second.allowsPhotos == true)
+        await second.load(userID: "2")
+        #expect(second.allowsPhotos == false)
+    }
+}
+
+@MainActor
 struct SuggestionSessionTests {
     private let harness = Harness()
     private let parking = InferenceResult(
@@ -345,12 +378,15 @@ struct SuggestionSessionTests {
         id: "r", origin: .learned, conditions: .init(choiceId: "c"), actions: .init(amountMinor: "5000", currency: "VND", categoryId: "transport"),
         confidence: 0.8)
 
-    private func session(rules: [SuggestionRule] = [parkingRule], features: SuggestionFeatures = .init(suggestions: true)) -> SuggestionSession {
+    private func session(
+        rules: [SuggestionRule] = [parkingRule], features: SuggestionFeatures = .init(suggestions: true), allowsPhoto: Bool? = true
+    ) -> SuggestionSession {
         let snapshot = SuggestionSnapshot(
             rules: rules, decisionImage: .init(maxEdgePx: 1024, quality: 0.6, retryQuality: 0.45, targetBytes: 150_000, maxBytes: 400_000),
             features: features)
         return SuggestionSession(
-            generation: 1, photo: URL(filePath: "/photo.jpg"), capturedAt: harness.start, snapshot: snapshot, services: harness.services())
+            generation: 1, photo: URL(filePath: "/photo.jpg"), capturedAt: harness.start, snapshot: snapshot,
+            allowsPhoto: allowsPhoto, services: harness.services())
     }
 
     private func until(_ condition: () -> Bool) async {
@@ -385,6 +421,62 @@ struct SuggestionSessionTests {
         #expect(session.status == .ended && harness.ocr.calls == 0 && harness.image.calls == 0)
         session.edit(.amountMinor, "12000")
         #expect(session.draft.values[.amountMinor] == "12000")
+    }
+
+    @Test func keepsThePhotoUntilTheUserAgrees() async {
+        let session = session(allowsPhoto: nil)
+        #expect(!session.needsConsent)
+        session.start()
+        #expect(session.needsConsent)
+        harness.ocr.answer([OCRLine(text: "Tổng cộng 58.000")])
+        await until { session.ocr == .done }
+        await settle()
+        #expect(harness.image.calls == 0 && harness.decision.calls == 0)
+
+        // Reading the question took longer than the whole budget.
+        harness.elapsed = 60
+        session.answerConsent(true)
+        #expect(!session.needsConsent && session.status == .active)
+        harness.image.answer(Data([1]))
+        harness.decision.answer(parking)
+        await until { session.decision == .done }
+        #expect(session.draft.values[.categoryId] == "transport")
+        session.cancel()
+    }
+
+    @Test func readsOnTheDeviceAfterARefusal() async {
+        let session = session(allowsPhoto: nil)
+        session.start()
+        session.answerConsent(false)
+        session.answerConsent(true)
+        harness.ocr.answer([OCRLine(text: "Tổng cộng 58.000")])
+        await until { session.ocr == .done && session.decision == .skipped }
+        await settle()
+        #expect(!session.needsConsent && session.draft.values[.amountMinor] == "58000")
+        #expect(harness.image.calls == 0 && harness.decision.calls == 0)
+        session.cancel()
+    }
+
+    @Test(arguments: [
+        (SuggestionFeatures(suggestions: true), false as Bool?),
+        (SuggestionFeatures(suggestions: true, decision: false), nil),
+        (SuggestionFeatures(suggestions: false), nil),
+    ])
+    func asksOnlyWhenAPhotoWouldBeSent(features: SuggestionFeatures, allowsPhoto: Bool?) async {
+        let session = session(features: features, allowsPhoto: allowsPhoto)
+        session.start()
+        await settle()
+        #expect(!session.needsConsent && harness.image.calls == 0 && harness.decision.calls == 0)
+        session.cancel()
+    }
+
+    @Test func droppingThePhotoWithdrawsTheQuestion() async {
+        let session = session(allowsPhoto: nil)
+        session.start()
+        session.cancel()
+        session.answerConsent(true)
+        await settle()
+        #expect(!session.needsConsent && harness.image.calls == 0)
     }
 
     @Test func endsWithTheBudget() async {
